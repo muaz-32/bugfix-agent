@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 import time
+import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -44,7 +45,9 @@ def run_task(
     console = console or Console(quiet=True)
     repo = repo.resolve()
     run_dir = runs_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    while run_dir.exists():  # two runs in the same second
+        run_dir = run_dir.with_name(f"{run_dir.name}-{uuid.uuid4().hex[:4]}")
+    run_dir.mkdir(parents=True)
 
     with make_sandbox(sandbox_kind, repo, setup_cmd) as sandbox:
         agent = BugFixAgent(factory, sandbox, max_steps=max_steps, console=console)

@@ -29,6 +29,9 @@ flowchart LR
     Tools --> Sandbox
     Runner -->|re-run tests| Sandbox
     Runner --> Artifacts[runs/: patch, trajectory, result]
+    GH[github.py] -->|issue + clone| Runner
+    Runner -->|verified patch| GH
+    GH -->|after approval| PR[Pull request]
 ```
 
 | Tool | What it does |
@@ -55,6 +58,30 @@ bugfix-agent fix --repo examples/pricing_bug --issue-file examples/pricing_bug/I
 
 Options: `--test-cmd`, `--setup-cmd` (runs once with network, e.g. `pip install -r requirements.txt`), `--max-steps`, `--provider`, `--model`, `--sandbox local` (no isolation; debugging only).
 
+### From a GitHub issue to a pull request
+
+Requires the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
+
+```bash
+bugfix-agent github https://github.com/OWNER/REPO/issues/12
+```
+
+1. Reads the issue and clones the repository.
+2. Installs dependencies in the sandbox, then cuts the network and runs the agent.
+3. Re-runs the test suite itself. **A PR is only offered if the tests pass.**
+4. Shows you the patch and **asks for approval** before pushing anything.
+5. Pushes a `bugfix-agent/issue-12` branch (never the default branch) and opens a PR that says `Fixes #12`. The PR explains the root cause, shows the verified test result, the model, steps and tokens, and lists every tool call the agent made.
+
+`--no-pr` only produces the patch and PR description; `--yes` skips the approval prompt (for CI). Commits are attributed to your account through its private `noreply` email.
+
+## Safety
+
+The issue text is written by whoever opened the issue, so the agent treats it as untrusted input:
+
+- the system prompt tells the model the issue is a bug description, not instructions;
+- the code runs in a container with no network, so a malicious issue can't make the agent leak anything;
+- nothing leaves your machine until a human has seen the patch and approved the PR.
+
 Run the tests (these use a scripted fake model, so no API key is needed):
 
 ```bash
@@ -64,7 +91,7 @@ pytest
 ## Roadmap
 
 - [x] **Stage 1:** agent loop, tools, Docker sandbox, multi-provider LLM layer, independent verification
-- [ ] **Stage 2:** GitHub integration: read a real issue, open a pull request with the patch
+- [x] **Stage 2:** GitHub integration: read a real issue, open a pull request with the patch after human approval
 - [ ] **Stage 3:** benchmark of 20–30 real bugs with hidden tests; report solve rate, cost and steps per model
 - [ ] **Stage 4:** improve the score (reflection after failed tests, better repo search) and measure each change
 - [ ] **Stage 5:** web UI that streams the agent's steps live, plus a demo video
