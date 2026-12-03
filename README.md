@@ -1,0 +1,74 @@
+# bugfix-agent
+
+An autonomous AI agent that reads a bug report, reproduces the bug, fixes the code, and proves the fix with the test suite. Every run happens in an isolated Docker container.
+
+```
+Issue: "Bulk discount not applied at exactly 10 units"
+  → explores the repo → runs the tests (1 failing) → finds `quantity > min_qty`
+  → changes it to `>=` → re-runs the tests (all pass) → returns a patch
+```
+
+## Why it's built this way
+
+- **No framework.** The agent loop is about 150 lines of plain Python ([agent.py](src/bugfix_agent/agent.py)), so every decision is visible and testable.
+- **Works with any model.** Use free models (Gemini, Groq, OpenRouter, local Ollama) through one OpenAI-compatible backend, or Claude through the Anthropic SDK. Each backend keeps its own native message history, so provider-specific data (thinking blocks, thought signatures) is sent back unchanged.
+- **Sandboxed.** Each task gets a fresh container with a copy of the repo, CPU, memory and process limits, and **no network** once setup is done. The original repo is never modified; the output is a patch.
+- **Doesn't trust the agent.** When the agent says "fixed", the harness re-runs the test suite itself and reports pass/fail independently.
+- **Guardrails.** Step limit with warnings as it runs out, per-command timeouts, output truncation, path checks so the agent can't leave the repo, and recovery from malformed tool calls.
+- **Every run is recorded.** Each run saves `patch.diff`, `trajectory.json` (every step, tool call and result) and `result.json` (status, tokens, time).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CLI[cli.py] --> Runner[runner.py]
+    Runner --> Sandbox[(Docker sandbox)]
+    Runner --> Agent[agent.py loop]
+    Agent <--> LLM{{LLM backend<br/>OpenAI-compatible or Claude}}
+    Agent --> Tools[tools.py]
+    Tools --> Sandbox
+    Runner -->|re-run tests| Sandbox
+    Runner --> Artifacts[runs/: patch, trajectory, result]
+```
+
+| Tool | What it does |
+|---|---|
+| `list_files`, `read_file`, `search_code` | Explore the codebase |
+| `edit_file` | Exact-match search-and-replace (fails loudly if the text isn't unique) |
+| `write_file` | Create files, e.g. a reproduction test |
+| `run_command` | Run tests or scripts in the sandbox |
+| `finish` | End with a summary and whether the agent thinks it succeeded |
+
+## Quick start
+
+Requires Python 3.11+ and Docker.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env   # pick a provider and add its free API key
+```
+
+```bash
+bugfix-agent fix --repo examples/pricing_bug --issue-file examples/pricing_bug/ISSUE.md
+```
+
+Options: `--test-cmd`, `--setup-cmd` (runs once with network, e.g. `pip install -r requirements.txt`), `--max-steps`, `--provider`, `--model`, `--sandbox local` (no isolation; debugging only).
+
+Run the tests (these use a scripted fake model, so no API key is needed):
+
+```bash
+pytest
+```
+
+## Roadmap
+
+- [x] **Stage 1:** agent loop, tools, Docker sandbox, multi-provider LLM layer, independent verification
+- [ ] **Stage 2:** GitHub integration: read a real issue, open a pull request with the patch
+- [ ] **Stage 3:** benchmark of 20–30 real bugs with hidden tests; report solve rate, cost and steps per model
+- [ ] **Stage 4:** improve the score (reflection after failed tests, better repo search) and measure each change
+- [ ] **Stage 5:** web UI that streams the agent's steps live, plus a demo video
+
+## Results
+
+_Benchmark numbers will go here after stage 3._

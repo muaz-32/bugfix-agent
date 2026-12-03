@@ -1,0 +1,84 @@
+"""Run one task end to end: sandbox → agent → independent test check → patch → saved artifacts."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from rich.console import Console
+
+from .agent import AgentResult, BugFixAgent
+from .llm import ConversationFactory
+from .patch import diff_trees
+from .sandbox import make_sandbox
+
+
+@dataclass
+class RunReport:
+    repo: str
+    model: str
+    sandbox: str
+    agent: AgentResult
+    tests_passed: bool | None  # checked by the harness, not by trusting the agent
+    test_output: str
+    patch: str
+    run_dir: str
+
+
+def run_task(
+    *,
+    repo: Path,
+    issue: str,
+    factory: ConversationFactory,
+    model_label: str,
+    test_cmd: str | None = None,
+    setup_cmd: str | None = None,
+    sandbox_kind: str = "docker",
+    max_steps: int = 40,
+    runs_dir: Path = Path("runs"),
+    console: Console | None = None,
+) -> RunReport:
+    console = console or Console(quiet=True)
+    repo = repo.resolve()
+    run_dir = runs_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    with make_sandbox(sandbox_kind, repo, setup_cmd) as sandbox:
+        agent = BugFixAgent(factory, sandbox, max_steps=max_steps, console=console)
+        result = agent.run(issue, test_cmd)
+
+        tests_passed, test_output = None, ""
+        if test_cmd:
+            console.rule("[bold]Verifying with the test suite", style="grey50")
+            check = sandbox.exec(test_cmd, timeout=600)
+            tests_passed = check.exit_code == 0
+            test_output = check.output
+
+        with tempfile.TemporaryDirectory() as tmp:
+            after = Path(tmp) / "after"
+            after.mkdir()
+            sandbox.export(after)
+            patch = diff_trees(repo, after)
+
+    report = RunReport(
+        repo=str(repo),
+        model=model_label,
+        sandbox=sandbox_kind,
+        agent=result,
+        tests_passed=tests_passed,
+        test_output=test_output,
+        patch=patch,
+        run_dir=str(run_dir),
+    )
+
+    (run_dir / "patch.diff").write_text(patch)
+    (run_dir / "trajectory.json").write_text(json.dumps(result.trajectory, indent=2, ensure_ascii=False))
+    summary = asdict(report)
+    summary["agent"].pop("trajectory")
+    summary.pop("patch")
+    summary["test_output"] = test_output[-5000:]
+    (run_dir / "result.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    return report

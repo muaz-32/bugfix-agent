@@ -1,0 +1,82 @@
+"""The OpenAI-compatible backend, with the HTTP client stubbed out."""
+
+from __future__ import annotations
+
+import httpx2 as httpx
+import pytest
+from openai import BadRequestError
+from openai.types.chat import ChatCompletion
+
+from bugfix_agent.llm.openai_compat import MAX_TOOL_JSON_RETRIES, OpenAICompatConversation
+from bugfix_agent.tools import TOOL_SPECS
+
+
+def _tool_use_failed() -> BadRequestError:
+    body = {"error": {
+        "message": "Failed to parse tool call arguments as JSON",
+        "code": "tool_use_failed",
+        "failed_generation": '{"name": "run_command", "arguments": {"command":"pytest -q"]}}',
+    }}
+    response = httpx.Response(400, json=body, request=httpx.Request("POST", "http://test/chat/completions"))
+    return BadRequestError("Error code: 400", response=response, body=body["error"])
+
+
+def _completion(arguments: str) -> ChatCompletion:
+    return ChatCompletion.model_validate({
+        "id": "c1", "object": "chat.completion", "created": 0, "model": "m",
+        "choices": [{
+            "index": 0, "finish_reason": "tool_calls",
+            "message": {"role": "assistant", "content": None, "tool_calls": [{
+                "id": "t1", "type": "function",
+                "function": {"name": "run_command", "arguments": arguments},
+            }]},
+        }],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+    })
+
+
+class _StubCompletions:
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        out = self.outcomes.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+
+def _conversation(outcomes):
+    conv = OpenAICompatConversation("sys", TOOL_SPECS, model="m", base_url="http://test", api_key="k")
+    stub = _StubCompletions(outcomes)
+    conv._client = type("C", (), {"chat": type("Ch", (), {"completions": stub})()})()
+    conv.add_user_message("fix it")
+    return conv, stub
+
+
+def test_retries_when_provider_rejects_tool_json():
+    conv, stub = _conversation([_tool_use_failed(), _completion('{"command": "pytest -q"}')])
+    turn = conv.next_turn()
+    assert turn.tool_calls[0].arguments == {"command": "pytest -q"}
+    assert conv.tool_json_retries == 1
+    assert stub.calls[1]["temperature"] >= 0.7
+    # The retry shows the model its broken output, then the good turn follows.
+    roles = [m["role"] for m in conv._messages]
+    assert roles == ["system", "user", "user", "assistant"]
+    feedback = conv._messages[2]["content"]
+    assert "not valid JSON" in feedback and '"pytest -q"]' in feedback
+
+
+def test_gives_up_after_max_retries():
+    conv, _ = _conversation([_tool_use_failed()] * (MAX_TOOL_JSON_RETRIES + 1))
+    with pytest.raises(BadRequestError):
+        conv.next_turn()
+
+
+def test_client_side_bad_json_becomes_parse_error():
+    conv, _ = _conversation([_completion('{"command": "pytest -q"')])
+    turn = conv.next_turn()
+    assert turn.tool_calls[0].parse_error
+    assert turn.stop_reason == "tool_use"
