@@ -8,6 +8,8 @@ Issue: "Bulk discount not applied at exactly 10 units"
   → changes it to `>=` → re-runs the tests (all pass) → opens a pull request
 ```
 
+**Project page:** [muaz-32.github.io/bugfix-agent](https://muaz-32.github.io/bugfix-agent/), with a step-by-step replay of a real run.
+
 **Live demo:** [issue #1](https://github.com/muaz-32/bugfix-agent-demo/issues/1) → [pull request #2](https://github.com/muaz-32/bugfix-agent-demo/pull/2), opened by the agent using a free model (Groq `gpt-oss-120b`): 8 steps, 66 seconds, tests verified by the harness.
 
 ## Why it's built this way
@@ -75,6 +77,14 @@ bugfix-agent github https://github.com/OWNER/REPO/issues/12
 5. Pushes a `bugfix-agent/issue-12` branch (never the default branch) and opens a PR that says `Fixes #12`. The PR explains the root cause, shows the verified test result, the model, steps and tokens, and lists every tool call the agent made.
 
 `--no-pr` only produces the patch and PR description; `--yes` skips the approval prompt (for CI). Commits are attributed to your account through its private `noreply` email.
+
+### Project page
+
+The site in [`docs/`](docs/) is plain HTML served by GitHub Pages. Its replay is generated from a saved run:
+
+```bash
+python scripts/export_demo.py runs/<run-dir> --issue <issue URL> --pr <pull request URL>
+```
 
 ## Safety
 
