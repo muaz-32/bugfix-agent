@@ -142,3 +142,15 @@ def test_no_pr_without_approval_or_push_access(monkeypatch, tmp_path):
     assert _run_cli(monkeypatch, tmp_path, FIX_SCRIPT, "--yes") == 0
     assert fake.opened == []
     assert list(tmp_path.glob("*/pr_body.md"))
+
+
+@pytest.mark.parametrize("name, args, expected", [
+    ("run_command", {"command": "python -m pytest -q", "timeout_seconds": 600}, "`python -m pytest -q`"),
+    ("search_code", {"path": "", "pattern": "bulk_discount"}, "for `bulk_discount`"),
+    ("search_code", {"path": "pricing", "pattern": "x"}, "for `x` in `pricing`"),
+    ("read_file", {"path": "pricing/cart.py", "start_line": 1, "end_line": 400}, "`pricing/cart.py` (lines 1–400)"),
+    ("read_file", {"line_end": 400, "path": "a.py"}, "`a.py`"),
+    ("edit_file", {"path": "a.py", "old_text": "x", "new_text": "y"}, "`a.py`"),
+])
+def test_describe_call(name, args, expected):
+    assert gh.describe_call(name, args) == expected

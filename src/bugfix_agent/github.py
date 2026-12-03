@@ -144,17 +144,37 @@ def commit_message(issue: Issue, report: RunReport) -> str:
     return f"{pr_title(issue)}\n\n{summary}\n\nFixes #{issue.number}\n"
 
 
+def describe_call(name: str, args: dict) -> str:
+    """A short, readable summary of one tool call for the PR description."""
+    def code(text: object, limit: int = 70) -> str:
+        s = " ".join(str(text).split()).replace("`", "'")
+        return f"`{s[:limit]}{'…' if len(s) > limit else ''}`" if s else ""
+
+    path = args.get("path") or ""
+    if name == "run_command":
+        return code(args.get("command", ""))
+    if name == "search_code":
+        where = f" in {code(path)}" if path not in ("", ".") else ""
+        return f"for {code(args.get('pattern', ''))}{where}"
+    if name == "read_file":
+        start, end = args.get("start_line"), args.get("end_line")
+        lines = f" (lines {start or 1}–{end})" if end else ""
+        return f"{code(path)}{lines}"
+    if name in ("edit_file", "write_file", "list_files"):
+        return code(path or ".")
+    return ""
+
+
 def render_pr_body(issue: Issue, report: RunReport, test_cmd: str | None) -> str:
     a = report.agent
     verdict = {True: "✅ **PASS**", False: "❌ **FAIL**", None: "not run"}[report.tests_passed]
     steps = []
     for rec in a.trajectory:
         for call, res in zip(rec["tool_calls"], rec["results"] or [{}] * len(rec["tool_calls"])):
-            arg = next(iter(call["arguments"].values()), "") if call["arguments"] else ""
-            arg = str(arg).replace("\n", " ").replace("`", "'")
-            arg = arg[:80] + ("…" if len(arg) > 80 else "")
-            mark = " ⚠️" if res.get("is_error") else ""
-            steps.append(f"{rec['step']}. `{call['name']}` {arg}{mark}")
+            if call["name"] == "finish":
+                continue
+            mark = " ⚠️ _(error, agent retried)_" if res.get("is_error") else ""
+            steps.append(f"- `{call['name']}` {describe_call(call['name'], call['arguments'])}{mark}")
 
     return f"""\
 Fixes #{issue.number}

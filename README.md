@@ -5,8 +5,10 @@ An autonomous AI agent that reads a bug report, reproduces the bug, fixes the co
 ```
 Issue: "Bulk discount not applied at exactly 10 units"
   → explores the repo → runs the tests (1 failing) → finds `quantity > min_qty`
-  → changes it to `>=` → re-runs the tests (all pass) → returns a patch
+  → changes it to `>=` → re-runs the tests (all pass) → opens a pull request
 ```
+
+**Live demo:** [issue #1](https://github.com/muaz-32/bugfix-agent-demo/issues/1) → [pull request #2](https://github.com/muaz-32/bugfix-agent-demo/pull/2), opened by the agent using a free model (Groq `gpt-oss-120b`): 8 steps, 66 seconds, tests verified by the harness.
 
 ## Why it's built this way
 
