@@ -311,7 +311,7 @@
     </a>
     <nav class="links" aria-label="Sections">
       <a href="#demo">Demo</a>
-      <a href="#bench" class="opt">Benchmark</a>
+      <a href="#bench" class="opt" id="nav-bench" hidden>Benchmark</a>
       <a href="#how" class="opt">How it works</a>
       <a href="#safety" class="opt">Safety</a>
       <a href="https://github.com/muaz-32/bugfix-agent">GitHub</a>
@@ -562,6 +562,7 @@
   };
 
   $("bench").hidden = false;
+  $("nav-bench").hidden = false;
   $("b-title").textContent = `${total} bugs it had never seen`;
   $("b-rate").textContent = `${pct(s.resolved, s.attempted)}%`;
   $("b-count").replaceChildren("Fixed ", el("b", "", `${s.resolved} of ${s.attempted}`), " bugs" + (s.attempted < total ? ` (${total - s.attempted} still to run)` : ""));
