@@ -1,0 +1,6 @@
+{
+  "id": "config-defaults-leak",
+  "title": "Config overrides change the shared defaults",
+  "difficulty": "medium",
+  "category": "python-gotcha"
+}

@@ -1,0 +1,6 @@
+{
+  "id": "job-queue-fifo",
+  "title": "Equal-priority jobs run newest-first",
+  "difficulty": "hard",
+  "category": "ordering"
+}

@@ -78,6 +78,25 @@ bugfix-agent github https://github.com/OWNER/REPO/issues/12
 
 `--no-pr` only produces the patch and PR description; `--yes` skips the approval prompt (for CI). Commits are attributed to your account through its private `noreply` email.
 
+## Benchmark
+
+[`bench/tasks/`](bench/tasks/) holds 25 bugs (8 easy, 11 medium, 6 hard) in small Python projects: off-by-one errors, Python gotchas such as mutable defaults and exhausted generators, parsing bugs, caching bugs, money rounding, and a path-traversal security bug. Each task has:
+
+- `issue.md`: the bug report the agent gets, written like a user would write it;
+- `repo/`: the buggy project with its normal tests;
+- `hidden_tests/`: tests the agent **never sees**, run by the harness afterwards;
+- `solution/`: a reference fix.
+
+A bug counts as **resolved** only if the hidden tests pass *and* the project's original tests still pass. Before checking, the harness puts back the original test files, so editing tests to make them pass doesn't count.
+
+```bash
+bugfix-agent bench validate   # proves each task is fair: hidden tests fail on the bug, pass with the fix
+bugfix-agent bench run        # runs the agent on every task (resumes if interrupted)
+bugfix-agent bench report     # writes bench/RESULTS.md
+```
+
+Results: [bench/RESULTS.md](bench/RESULTS.md).
+
 ### Project page
 
 The site in [`docs/`](docs/) is plain HTML served by GitHub Pages. Its replay is generated from a saved run:

@@ -1,0 +1,6 @@
+{
+  "id": "semver-compare",
+  "title": "Version comparison treats 1.10 as older than 1.9",
+  "difficulty": "easy",
+  "category": "comparison"
+}

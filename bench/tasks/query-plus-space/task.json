@@ -1,0 +1,6 @@
+{
+  "id": "query-plus-space",
+  "title": "Plus signs in query strings aren't decoded as spaces",
+  "difficulty": "medium",
+  "category": "web"
+}

@@ -64,6 +64,26 @@ def _parser() -> argparse.ArgumentParser:
     approval.add_argument("--yes", action="store_true", help="Open the PR without asking (tests must pass).")
     approval.add_argument("--no-pr", action="store_true", help="Never open a PR; just produce the patch.")
     _add_run_options(ghp)
+
+    bench = sub.add_parser("bench", help="Benchmark the agent on bugs with hidden tests.")
+    bsub = bench.add_subparsers(dest="bench_command", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--tasks", type=Path, default=Path("bench/tasks"), help="Folder of benchmark tasks.")
+    common.add_argument("--only", help="Comma-separated task ids to include.")
+    common.add_argument("--results-dir", type=Path, default=Path("bench/results"))
+
+    brun = bsub.add_parser("run", parents=[common], help="Run the agent on the tasks (resumes if interrupted).")
+    brun.add_argument("--provider", help="Overrides LLM_PROVIDER.")
+    brun.add_argument("--model", help="Overrides LLM_MODEL.")
+    brun.add_argument("--max-steps", type=int, default=30)
+    brun.add_argument("--sandbox", choices=["docker", "local"], default="docker")
+    brun.add_argument("--rerun", action="store_true", help="Run tasks again even if they already have results.")
+    brun.add_argument("--verbose", action="store_true", help="Show every agent step.")
+    brun.add_argument("--runs-dir", type=Path, default=Path("runs/bench"))
+
+    bsub.add_parser("validate", parents=[common], help="Check each task: buggy code fails, reference fix passes.")
+    brep = bsub.add_parser("report", parents=[common], help="Write the results table.")
+    brep.add_argument("--out", type=Path, default=Path("bench/RESULTS.md"))
     return p
 
 
@@ -193,12 +213,75 @@ def cmd_github(console: Console, args) -> int:
     return 0
 
 
+def cmd_bench(console: Console, args) -> int:
+    from . import bench
+
+    try:
+        tasks = bench.load_tasks(args.tasks, args.only.split(",") if args.only else None)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        return 2
+    if not tasks:
+        console.print(f"[red]No tasks found in {args.tasks}[/red]")
+        return 2
+
+    if args.bench_command == "validate":
+        bad = 0
+        for t in tasks:
+            v = bench.validate_task(t)
+            if v.ok:
+                console.print(f"[green]✓[/green] {t.id} [grey50]({t.difficulty})[/]")
+            else:
+                bad += 1
+                console.print(f"[red]✗ {t.id}[/red]")
+                for p in v.problems:
+                    console.print(f"    {escape(p)}")
+        console.print(f"\n{len(tasks) - bad}/{len(tasks)} tasks valid.")
+        return 1 if bad else 0
+
+    if args.bench_command == "report":
+        console.print(bench.write_report(args.results_dir, tasks, args.out))
+        console.print(f"[grey50]Written to {args.out}[/]")
+        return 0
+
+    try:
+        factory, model_label = build_conversation_factory(args.provider, args.model)
+    except ConfigError as e:
+        console.print(f"[red]Config error:[/red] {e}")
+        return 2
+    console.print(Panel.fit(
+        f"[bold]Tasks:[/bold] {len(tasks)}\n[bold]Model:[/bold] {model_label}\n"
+        f"[bold]Sandbox:[/bold] {args.sandbox}   [bold]Max steps:[/bold] {args.max_steps}",
+        title="bugfix-agent benchmark",
+    ))
+    try:
+        path = bench.run_bench(
+            tasks, factory=factory, model_label=model_label, results_dir=args.results_dir,
+            runs_dir=args.runs_dir, sandbox_kind=args.sandbox, max_steps=args.max_steps,
+            rerun=args.rerun, console=console, agent_console=console if args.verbose else None,
+        )
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Stopped. Results so far are saved; run the same command to resume.[/yellow]")
+        return 130
+    s = bench.summarize(bench._load_results(path), [t.id for t in tasks])
+    console.print(Panel.fit(
+        f"[bold]Resolved:[/bold] {s['resolved']}/{s['attempted']} ({s['rate']:.0%})"
+        + (f"   [yellow]{s['errors']} not run (re-run to retry)[/yellow]" if s["errors"] else "")
+        + f"\n[bold]Said fixed but wasn't:[/bold] {s['false_success']}"
+        + f"\n[bold]Results:[/bold] {path}",
+        title="Benchmark done",
+    ))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv(Path.cwd() / ".env")
     args = _parser().parse_args(argv)
     console = Console()
     if args.command == "fix":
         return cmd_fix(console, args)
+    if args.command == "bench":
+        return cmd_bench(console, args)
     return cmd_github(console, args)
 
 

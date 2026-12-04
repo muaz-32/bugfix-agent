@@ -20,8 +20,27 @@ def _error_body(e: BadRequestError) -> dict:
     return inner if isinstance(inner, dict) else body
 
 
-def _is_tool_use_failed(e: BadRequestError) -> bool:
-    return "tool_use_failed" in (getattr(e, "code", None), _error_body(e).get("code"))
+# Provider errors that mean "the model produced something malformed", not "your
+# request is wrong". The model can fix these if we tell it what went wrong.
+FEEDBACK = {
+    # A tool call whose arguments weren't valid JSON.
+    "tool_use_failed": (
+        "Your last tool call was rejected because its arguments were not valid JSON",
+        "Check the quotes and brackets, then make the tool call again.",
+    ),
+    # A reply the provider couldn't parse at all, e.g. a tool call written as plain text.
+    "output_parse_failed": (
+        "Your last reply could not be parsed",
+        "To take an action, make a real tool call instead of describing it in text.",
+    ),
+}
+
+
+def _recoverable_code(e: BadRequestError) -> str | None:
+    for code in (getattr(e, "code", None), _error_body(e).get("code")):
+        if code in FEEDBACK:
+            return code
+    return None
 
 
 def _failed_generation(e: BadRequestError) -> str:
@@ -66,12 +85,12 @@ class OpenAICompatConversation(Conversation):
         self._messages.append({"role": "user", "content": text})
 
     def _create(self):
-        """Call the API, retrying when the provider rejects a malformed tool call.
+        """Call the API, retrying when the provider rejects malformed model output.
 
-        Some providers (e.g. Groq) validate tool-call JSON server-side and return
-        a 400 `tool_use_failed` instead of passing the bad call through. Models
-        tend to repeat the same mistake if simply resampled, so we show the model
-        what it generated and ask it to try again.
+        Some providers (e.g. Groq) validate the model's output server-side and
+        return a 400 (`tool_use_failed`, `output_parse_failed`) instead of passing
+        it through. Models tend to repeat the same mistake if simply resampled,
+        so we show the model what it generated and ask it to try again.
         """
         for attempt in range(MAX_TOOL_JSON_RETRIES + 1):
             try:
@@ -84,17 +103,15 @@ class OpenAICompatConversation(Conversation):
                     temperature=self._temperature if attempt == 0 else max(self._temperature, 0.7),
                 )
             except BadRequestError as e:
-                if not _is_tool_use_failed(e) or attempt == MAX_TOOL_JSON_RETRIES:
+                code = _recoverable_code(e)
+                if code is None or attempt == MAX_TOOL_JSON_RETRIES:
                     raise
                 self.tool_json_retries += 1
+                problem, advice = FEEDBACK[code]
                 bad = _failed_generation(e)
                 self._messages.append({
                     "role": "user",
-                    "content": (
-                        "[harness] Your last tool call was rejected because its arguments were not valid JSON"
-                        + (f":\n{bad[:1500]}\n" if bad else ".\n")
-                        + "Check the quotes and brackets, then make the tool call again."
-                    ),
+                    "content": f"[harness] {problem}" + (f":\n{bad[:1500]}\n" if bad else ".\n") + advice,
                 })
 
     def next_turn(self) -> ModelTurn:

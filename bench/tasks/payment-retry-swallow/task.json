@@ -1,0 +1,6 @@
+{
+  "id": "payment-retry-swallow",
+  "title": "Failed payments are marked as paid",
+  "difficulty": "hard",
+  "category": "error-handling"
+}

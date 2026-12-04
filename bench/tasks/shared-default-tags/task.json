@@ -1,0 +1,6 @@
+{
+  "id": "shared-default-tags",
+  "title": "Tags leak between articles",
+  "difficulty": "medium",
+  "category": "python-gotcha"
+}

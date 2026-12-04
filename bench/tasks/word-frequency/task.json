@@ -1,0 +1,6 @@
+{
+  "id": "word-frequency",
+  "title": "Word counts are case- and punctuation-sensitive",
+  "difficulty": "easy",
+  "category": "strings"
+}

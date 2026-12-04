@@ -1,0 +1,6 @@
+{
+  "id": "stale-price-cache",
+  "title": "Checkout charges the old price after a price change",
+  "difficulty": "hard",
+  "category": "caching"
+}

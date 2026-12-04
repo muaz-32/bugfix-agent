@@ -1,0 +1,6 @@
+{
+  "id": "flatten-strings",
+  "title": "flatten() crashes on strings",
+  "difficulty": "medium",
+  "category": "recursion"
+}

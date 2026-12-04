@@ -1,0 +1,6 @@
+{
+  "id": "binary-search-bounds",
+  "title": "Binary search misses first and last elements",
+  "difficulty": "medium",
+  "category": "off-by-one"
+}

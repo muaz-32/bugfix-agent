@@ -1,0 +1,6 @@
+{
+  "id": "invoice-rounding",
+  "title": "Invoices are a cent short",
+  "difficulty": "hard",
+  "category": "numeric"
+}

@@ -1,0 +1,6 @@
+{
+  "id": "csv-quoted-fields",
+  "title": "CSV import breaks on quoted commas",
+  "difficulty": "medium",
+  "category": "parsing"
+}

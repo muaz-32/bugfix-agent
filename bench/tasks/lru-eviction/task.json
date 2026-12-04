@@ -1,0 +1,6 @@
+{
+  "id": "lru-eviction",
+  "title": "LRU cache evicts recently used entries",
+  "difficulty": "hard",
+  "category": "caching"
+}

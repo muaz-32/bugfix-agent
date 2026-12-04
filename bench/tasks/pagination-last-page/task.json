@@ -1,0 +1,6 @@
+{
+  "id": "pagination-last-page",
+  "title": "Last partial page is unreachable",
+  "difficulty": "easy",
+  "category": "off-by-one"
+}

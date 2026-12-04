@@ -1,0 +1,6 @@
+{
+  "id": "interval-merge",
+  "title": "Overlapping meetings aren't merged when out of order",
+  "difficulty": "medium",
+  "category": "algorithms"
+}

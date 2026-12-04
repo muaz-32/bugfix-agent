@@ -1,0 +1,6 @@
+{
+  "id": "retry-attempts",
+  "title": "retry() makes one attempt too few",
+  "difficulty": "easy",
+  "category": "off-by-one"
+}

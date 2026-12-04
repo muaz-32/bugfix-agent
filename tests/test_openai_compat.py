@@ -80,3 +80,24 @@ def test_client_side_bad_json_becomes_parse_error():
     turn = conv.next_turn()
     assert turn.tool_calls[0].parse_error
     assert turn.stop_reason == "tool_use"
+
+
+def test_recovers_from_unparseable_reply():
+    body = {"message": "Parsing failed.", "code": "output_parse_failed",
+            "failed_generation": "We need to call finish with success true and summary."}
+    response = httpx.Response(400, json={"error": body}, request=httpx.Request("POST", "http://test/chat/completions"))
+    err = BadRequestError("Error code: 400", response=response, body=body)
+    conv, _ = _conversation([err, _completion('{"command": "pytest -q"}')])
+    assert conv.next_turn().tool_calls[0].name == "run_command"
+    feedback = conv._messages[2]["content"]
+    assert "could not be parsed" in feedback and "real tool call" in feedback
+    assert "We need to call finish" in feedback
+
+
+def test_other_bad_requests_are_not_retried():
+    body = {"message": "model not found", "code": "model_not_found"}
+    response = httpx.Response(400, json={"error": body}, request=httpx.Request("POST", "http://test/chat/completions"))
+    conv, stub = _conversation([BadRequestError("Error code: 400", response=response, body=body)])
+    with pytest.raises(BadRequestError):
+        conv.next_turn()
+    assert len(stub.calls) == 1

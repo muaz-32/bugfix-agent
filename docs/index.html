@@ -216,6 +216,38 @@
   .progress i.err { background: var(--term-red); }
   .demo-note { color: var(--muted); font-size: .9rem; margin-top: 14px; }
 
+  /* ---------- Benchmark ---------- */
+  .bench-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 14px; margin-top: 32px; }
+  @media (max-width: 860px) { .bench-top { grid-template-columns: minmax(0, 1fr); } }
+  .score, .diff, .task-board { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .score { padding: 24px; display: flex; flex-direction: column; gap: 16px; justify-content: space-between; }
+  .score .big { font: 700 clamp(2.8rem, 2.2rem + 2vw, 3.8rem)/1 var(--mono); letter-spacing: -0.03em; }
+  .score p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .score p b { color: var(--ink); }
+  .meter { height: 8px; background: var(--chip); border-radius: 999px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+  .diffs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 520px) { .diffs { grid-template-columns: minmax(0, 1fr); } }
+  .diff { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .diff .label { font: 600 .78rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .diff b { font: 700 1.7rem/1 var(--mono); }
+  .diff b small { font-size: .55em; color: var(--muted); font-weight: 600; }
+  .diff p { margin: 0; color: var(--muted); font-size: .88rem; }
+  #bench .stats { margin-top: 14px; }
+  .task-board { margin-top: 14px; padding: 22px; }
+  .task-board h3 { font-size: 1.02rem; }
+  .tgroup { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; align-items: start; padding-block: 14px; border-top: 1px solid var(--line); }
+  .tgroup:first-of-type { border-top: 0; }
+  .tgroup > span { font: 600 .78rem/2.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  @media (max-width: 520px) { .tgroup { grid-template-columns: minmax(0, 1fr); gap: 8px; } .tgroup > span { line-height: 1; } }
+  .chips.tasks { margin: 0; }
+  .tchip { display: inline-flex; align-items: center; gap: 7px; font: .8rem var(--mono); padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+  .tchip svg { width: 14px; height: 14px; flex: none; }
+  .tchip.ok svg { color: var(--accent); }
+  .tchip.no { color: var(--muted); }
+  .tchip.no svg { color: var(--del-ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; color: var(--muted); font-size: .88rem; }
+
   /* ---------- How it works ---------- */
   #how { background: var(--band); border-block: 1px solid var(--line); }
   #how .flow li, #how .loop { background: var(--surface); }
@@ -279,6 +311,7 @@
     </a>
     <nav class="links" aria-label="Sections">
       <a href="#demo">Demo</a>
+      <a href="#bench" class="opt">Benchmark</a>
       <a href="#how" class="opt">How it works</a>
       <a href="#safety" class="opt">Safety</a>
       <a href="https://github.com/muaz-32/bugfix-agent">GitHub</a>
@@ -377,6 +410,34 @@
       </div>
       <p class="visually-hidden" id="status" aria-live="polite"></p>
       <p class="demo-note">Step 3 is a real mistake: the model guessed a wrong argument name. The harness told it the valid names and it recovered on the next step.</p>
+    </div>
+  </section>
+
+  <section id="bench" hidden>
+    <div class="wrap">
+      <p class="eyebrow">Benchmark</p>
+      <h2 id="b-title">Bugs it had never seen</h2>
+      <p class="lede">Every bug comes with tests the agent never sees. It only counts as fixed when those hidden tests pass and the project's own tests still pass, with the original test files put back first so editing tests doesn't help.</p>
+      <div class="bench-top">
+        <div class="score">
+          <div>
+            <div class="big" id="b-rate">–</div>
+            <p id="b-count"></p>
+          </div>
+          <div class="meter" aria-hidden="true"><i id="b-meter"></i></div>
+          <p id="b-model"></p>
+        </div>
+        <div class="diffs" id="b-diffs"></div>
+      </div>
+      <div class="stats" id="b-facts" aria-label="Benchmark details"></div>
+      <div class="task-board">
+        <h3>Every task</h3>
+        <div id="b-tasks"></div>
+        <div class="legend">
+          <span>✓ fixed: hidden tests pass</span><span>✗ not fixed</span>
+          <span><a href="https://github.com/muaz-32/bugfix-agent/blob/main/bench/RESULTS.md">Full results</a> · <a href="https://github.com/muaz-32/bugfix-agent/tree/main/bench/tasks">Tasks and hidden tests</a></span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -483,6 +544,68 @@
 </footer>
 
 <script src="demo-run.js"></script>
+<script src="bench-results.js"></script>
+<script>
+(() => {
+  const data = window.BENCH;
+  if (!data || !data.models.length) return;          // no results yet: keep the section hidden
+  const $ = (id) => document.getElementById(id);
+  const m = data.models[0], s = m.summary, total = data.tasks.length;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const icon = (ok) => {
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    p.setAttribute("d", ok ? "M5 12.5l4.5 4.5L19 7.5" : "M7 7l10 10M17 7L7 17");
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "2.6"); p.setAttribute("stroke-linecap", "round");
+    svg.append(p); return svg;
+  };
+
+  $("bench").hidden = false;
+  $("b-title").textContent = `${total} bugs it had never seen`;
+  $("b-rate").textContent = `${pct(s.resolved, s.attempted)}%`;
+  $("b-count").replaceChildren("Fixed ", el("b", "", `${s.resolved} of ${s.attempted}`), " bugs" + (s.attempted < total ? ` (${total - s.attempted} still to run)` : ""));
+  $("b-meter").style.width = `${pct(s.resolved, s.attempted)}%`;
+  $("b-model").textContent = `Model: ${m.model}${s.free ? " (free tier)" : ""}`;
+
+  const blurbs = { easy: "Off-by-ones, wrong operators", medium: "Python gotchas, parsing, search", hard: "Multi-file, caching, money, security" };
+  for (const d of ["easy", "medium", "hard"]) {
+    const [ok, n] = s.by_difficulty[d];
+    const card = el("div", "diff");
+    const b = el("b", "", `${ok}`); b.append(el("small", "", ` / ${n}`));
+    const meter = el("div", "meter"); meter.setAttribute("aria-hidden", "true");
+    const fill = el("i"); fill.style.width = `${pct(ok, n)}%`; meter.append(fill);
+    card.append(el("span", "label", d), b, meter, el("p", "", blurbs[d]));
+    $("b-diffs").append(card);
+  }
+
+  const facts = [
+    [`${s.median_steps}`, "median steps per bug"],
+    [`${Math.round(s.median_seconds)}s`, "median time per bug"],
+    [`${s.false_success}`, "times it said “fixed” but wasn’t"],
+    [s.free ? "$0" : `$${s.cost_usd.toFixed(2)}`, s.free ? "free model" : "total API cost"],
+  ];
+  for (const [value, label] of facts) {
+    const cell = el("div", "stat"); cell.append(el("b", "", value), el("span", "", label)); $("b-facts").append(cell);
+  }
+
+  for (const d of ["easy", "medium", "hard"]) {
+    const group = el("div", "tgroup"), chips = el("div", "chips tasks");
+    group.append(el("span", "", d));
+    for (const t of data.tasks.filter((t) => t.difficulty === d)) {
+      const r = m.results[t.id];
+      const chip = el("span", `tchip ${r ? (r.resolved ? "ok" : "no") : ""}`);
+      if (r) chip.append(icon(r.resolved));
+      chip.append(t.id);
+      chip.title = `${t.title}: ${r ? (r.resolved ? "fixed" : "not fixed") + `, ${r.steps} steps` : "not run yet"}`;
+      chip.append(el("span", "visually-hidden", r ? (r.resolved ? ", fixed" : ", not fixed") : ", not run yet"));
+      chips.append(chip);
+    }
+    group.append(chips);
+    $("b-tasks").append(group);
+  }
+})();
+</script>
 <script>
 (() => {
   const run = window.DEMO_RUN;

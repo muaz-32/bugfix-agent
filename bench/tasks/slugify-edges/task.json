@@ -1,0 +1,6 @@
+{
+  "id": "slugify-edges",
+  "title": "URL slugs get stray leading/trailing dashes",
+  "difficulty": "easy",
+  "category": "strings"
+}

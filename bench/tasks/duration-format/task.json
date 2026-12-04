@@ -1,0 +1,6 @@
+{
+  "id": "duration-format",
+  "title": "Durations over an hour show too many minutes",
+  "difficulty": "medium",
+  "category": "dates"
+}

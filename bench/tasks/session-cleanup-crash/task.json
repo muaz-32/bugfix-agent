@@ -1,0 +1,6 @@
+{
+  "id": "session-cleanup-crash",
+  "title": "Session cleanup crashes when sessions expire",
+  "difficulty": "medium",
+  "category": "python-gotcha"
+}

@@ -8,13 +8,17 @@ import time
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, Callable
 
 from rich.console import Console
 
 from .agent import AgentResult, BugFixAgent
 from .llm import ConversationFactory
 from .patch import diff_trees
-from .sandbox import make_sandbox
+from .sandbox import Sandbox, make_sandbox
+
+# Runs inside the sandbox after the agent finishes and the patch is captured.
+PostCheck = Callable[[Sandbox], dict[str, Any]]
 
 
 @dataclass
@@ -27,6 +31,7 @@ class RunReport:
     test_output: str
     patch: str
     run_dir: str
+    checks: dict[str, Any] | None = None  # results of a post-run check (e.g. hidden tests)
 
 
 def run_task(
@@ -41,6 +46,8 @@ def run_task(
     max_steps: int = 40,
     runs_dir: Path = Path("runs"),
     console: Console | None = None,
+    verify_tests: bool = True,
+    post_check: PostCheck | None = None,
 ) -> RunReport:
     console = console or Console(quiet=True)
     repo = repo.resolve()
@@ -54,7 +61,7 @@ def run_task(
         result = agent.run(issue, test_cmd)
 
         tests_passed, test_output = None, ""
-        if test_cmd:
+        if test_cmd and verify_tests:
             console.rule("[bold]Verifying with the test suite", style="grey50")
             check = sandbox.exec(test_cmd, timeout=600)
             tests_passed = check.exit_code == 0
@@ -66,6 +73,9 @@ def run_task(
             sandbox.export(after)
             patch = diff_trees(repo, after)
 
+        # After the patch is captured, so injected files never appear in it.
+        checks = post_check(sandbox) if post_check else None
+
     report = RunReport(
         repo=str(repo),
         model=model_label,
@@ -75,6 +85,7 @@ def run_task(
         test_output=test_output,
         patch=patch,
         run_dir=str(run_dir),
+        checks=checks,
     )
 
     (run_dir / "patch.diff").write_text(patch)

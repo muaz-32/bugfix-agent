@@ -1,0 +1,6 @@
+{
+  "id": "billing-summary-count",
+  "title": "Billing summary reports zero invoices",
+  "difficulty": "medium",
+  "category": "python-gotcha"
+}

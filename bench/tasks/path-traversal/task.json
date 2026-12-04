@@ -1,0 +1,6 @@
+{
+  "id": "path-traversal",
+  "title": "Files outside the upload folder can be read",
+  "difficulty": "hard",
+  "category": "security"
+}

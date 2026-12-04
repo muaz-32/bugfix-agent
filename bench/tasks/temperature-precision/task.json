@@ -1,0 +1,6 @@
+{
+  "id": "temperature-precision",
+  "title": "Fahrenheit to Celsius loses precision",
+  "difficulty": "easy",
+  "category": "math"
+}
