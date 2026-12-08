@@ -1,5 +1,39 @@
 # Benchmark results
 
-The first full run (25 bugs, free Groq `openai/gpt-oss-120b`) is in progress. Results will appear here when it finishes.
+25 bugs (8 easy, 11 medium, 6 hard). A bug counts as **resolved** only if tests the agent never saw pass, and the project's original tests still pass.
+
+| Model | Variant | Resolved | Easy | Medium | Hard | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `groq/openai/gpt-oss-120b` | baseline | **25/25 (100%)** | 8/8 | 11/11 | 6/6 | 0 | 9 | 69s | 15,308 | free tier |
+
+## Per task
+
+| Task | Difficulty | Category | `groq/openai/gpt-oss-120b` baseline |
+|---|---|---|---|
+| leap-year | easy | dates | ✅ 9 steps |
+| median-even | easy | math | ✅ 8 steps |
+| pagination-last-page | easy | off-by-one | ✅ 9 steps |
+| retry-attempts | easy | off-by-one | ✅ 8 steps |
+| semver-compare | easy | comparison | ✅ 13 steps |
+| slugify-edges | easy | strings | ✅ 9 steps |
+| temperature-precision | easy | math | ✅ 9 steps |
+| word-frequency | easy | strings | ✅ 10 steps |
+| billing-summary-count | medium | python-gotcha | ✅ 8 steps |
+| binary-search-bounds | medium | off-by-one | ✅ 10 steps |
+| config-defaults-leak | medium | python-gotcha | ✅ 9 steps |
+| csv-quoted-fields | medium | parsing | ✅ 13 steps |
+| duration-format | medium | dates | ✅ 7 steps |
+| flatten-strings | medium | recursion | ✅ 10 steps |
+| interval-merge | medium | algorithms | ✅ 9 steps |
+| query-plus-space | medium | web | ✅ 16 steps |
+| roman-subtractive | medium | parsing | ✅ 10 steps |
+| session-cleanup-crash | medium | python-gotcha | ✅ 9 steps |
+| shared-default-tags | medium | python-gotcha | ✅ 7 steps |
+| invoice-rounding | hard | numeric | ✅ 7 steps |
+| job-queue-fifo | hard | ordering | ✅ 7 steps |
+| lru-eviction | hard | caching | ✅ 10 steps |
+| path-traversal | hard | security | ✅ 9 steps |
+| payment-retry-swallow | hard | error-handling | ✅ 13 steps |
+| stale-price-cache | hard | caching | ✅ 9 steps |
 
 Regenerate with `bugfix-agent bench report`.

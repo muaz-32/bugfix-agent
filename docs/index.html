@@ -514,7 +514,7 @@
           <h3>Tech stack</h3>
           <p>Every run saves its patch, a step-by-step trajectory and the results, so any run can be inspected or replayed like the one above.</p>
           <div class="chips">
-            <span class="chip">Python</span><span class="chip">Docker</span><span class="chip">GitHub CLI</span><span class="chip">OpenAI-compatible APIs</span><span class="chip">Anthropic SDK</span><span class="chip">pytest · 32 tests</span>
+            <span class="chip">Python</span><span class="chip">Docker</span><span class="chip">GitHub CLI</span><span class="chip">OpenAI-compatible APIs</span><span class="chip">Anthropic SDK</span><span class="chip">pytest · 55 tests</span>
           </div>
         </div>
       </div>
@@ -528,8 +528,8 @@
       <ol class="road">
         <li class="done"><span class="mark">✓</span><div><b>Agent loop and sandbox</b><br><span class="desc">Tools, Docker isolation, any-model LLM layer, independent test verification</span></div><span class="tag">DONE</span></li>
         <li class="done"><span class="mark">✓</span><div><b>GitHub issue → pull request</b><br><span class="desc">Read real issues, human approval, branch and PR</span></div><span class="tag">DONE</span></li>
-        <li class="next"><span class="mark">3</span><div><b>Benchmark</b><br><span class="desc">20–30 real bugs with hidden tests; solve rate, cost and steps per model</span></div><span class="tag">NEXT</span></li>
-        <li><span class="mark">4</span><div><b>Improve the score</b><br><span class="desc">Reflection after failed tests, smarter code search; each change measured</span></div><span class="tag">PLANNED</span></li>
+        <li class="done"><span class="mark">✓</span><div><b>Benchmark</b><br><span class="desc">25 bugs scored with hidden tests; the free model fixed all 25</span></div><span class="tag">DONE</span></li>
+        <li class="next"><span class="mark">4</span><div><b>Improve the agent</b><br><span class="desc">Five opt-in improvements built (self-review, test gate, code outline, output trimming); measuring on harder bugs</span></div><span class="tag">NEXT</span></li>
         <li><span class="mark">5</span><div><b>Web UI</b><br><span class="desc">Stream the agent's steps live as it works</span></div><span class="tag">PLANNED</span></li>
       </ol>
     </div>

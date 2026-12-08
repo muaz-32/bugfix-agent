@@ -123,10 +123,31 @@ pytest
 
 - [x] **Stage 1:** agent loop, tools, Docker sandbox, multi-provider LLM layer, independent verification
 - [x] **Stage 2:** GitHub integration: read a real issue, open a pull request with the patch after human approval
-- [ ] **Stage 3:** benchmark of 20–30 real bugs with hidden tests; report solve rate, cost and steps per model
-- [ ] **Stage 4:** improve the score (reflection after failed tests, better repo search) and measure each change
+- [x] **Stage 3:** benchmark of 25 bugs with hidden tests; solve rate, steps, time and tokens per model
+- [ ] **Stage 4:** improve the agent and measure each change. Five opt-in improvements are built ([below](#agent-features)); measuring them needs harder bugs, since the baseline already fixes all 25
 - [ ] **Stage 5:** web UI that streams the agent's steps live, plus a demo video
 
 ## Results
 
-_Benchmark numbers will go here after stage 3._
+| Model | Fixed | Easy | Medium | Hard | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
+|---|---|---|---|---|---|---|---|---|---|
+| Groq `openai/gpt-oss-120b` (free) | **25/25** | 8/8 | 11/11 | 6/6 | 0 | 9 | 69s | 15,308 | $0 |
+
+Every fix was checked against hidden tests the agent never saw. Full table: [bench/RESULTS.md](bench/RESULTS.md). Raw results: [bench/results/](bench/results/).
+
+## Agent features
+
+Stage 4 improvements are switched on with `--features` (on `fix`, `github` and `bench run`), so each one's effect can be measured against the baseline:
+
+| Feature | What it does |
+|---|---|
+| `prerun` | Runs the test suite before the agent starts and puts the output in the task |
+| `review` | The first time the agent says it's done, asks it to check its fix against every example in the issue |
+| `gate` | Doesn't accept "fixed" while the test suite fails (gives up after two rejections) |
+| `outline` | Adds an `outline` tool: every class and function, nested ones included, with line numbers |
+| `trim` | Shortens older long tool outputs in the conversation to save tokens |
+
+```bash
+bugfix-agent bench run --features all          # results saved separately as the "all-features" variant
+bugfix-agent bench run --features gate,outline # or any combination
+```
