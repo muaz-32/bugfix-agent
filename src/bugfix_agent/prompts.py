@@ -30,13 +30,15 @@ NUDGE_NO_TOOL_CALL = (
 )
 
 
-def build_task_prompt(issue: str, test_cmd: str | None, file_tree: str) -> str:
+def build_task_prompt(
+    issue: str, test_cmd: str | None, file_tree: str, initial_tests: str | None = None
+) -> str:
     test_line = (
         f"The test suite runs with: `{test_cmd}`"
         if test_cmd
         else "No test command was given; find out how the project is tested."
     )
-    return f"""\
+    prompt = f"""\
 Fix the following issue in this repository.
 
 <issue>
@@ -48,3 +50,27 @@ Fix the following issue in this repository.
 Repository layout:
 {file_tree}
 """
+    if initial_tests is not None:
+        prompt += f"""
+Before you started, the harness ran the test suite. Its output:
+<test_output>
+{initial_tests.strip()}
+</test_output>
+Note that the existing tests may not cover the bug in the issue; reproduce it yourself if they pass.
+"""
+    return prompt
+
+
+REVIEW_BEFORE_FINISH = (
+    "[harness] Before you finish, review your fix: re-read the issue and check that every example "
+    "and case it mentions now behaves as described. Run any you haven't checked yet (a short "
+    "`python -c ...` is fine), and make sure the whole test suite passes. Then call `finish` again."
+)
+
+
+def gate_rejection(test_cmd: str, output: str) -> str:
+    return (
+        f"[harness] Not finished: the test suite (`{test_cmd}`) still fails. Fix the failures without "
+        "weakening or deleting tests, or call `finish` with success=false if you can't.\n"
+        f"Test output:\n{output}"
+    )

@@ -111,6 +111,66 @@ TOOL_SPECS: list[ToolSpec] = [
 ]
 
 
+OUTLINE_SPEC = ToolSpec(
+    name="outline",
+    description=(
+        "Show the structure of Python code without reading whole files: every class, function "
+        "and method with its line number and arguments. Give a file or a directory. Use it to "
+        "find where something is defined, then read_file just those lines."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "A .py file or a directory. Default '.'."},
+        },
+        "required": [],
+    },
+)
+
+# Runs inside the sandbox with its own Python, so it sees the agent's current edits.
+OUTLINE_SCRIPT = r"""
+import ast, os, sys
+SKIP = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules", "_hidden_tests"}
+root = sys.argv[1]
+if os.path.isfile(root):
+    files = [root]
+else:
+    files = []
+    for d, dirs, names in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if x not in SKIP and not x.endswith(".egg-info"))
+        files += [os.path.join(d, n) for n in sorted(names) if n.endswith(".py")]
+def sig(fn):
+    a = fn.args
+    names = [x.arg for x in a.posonlyargs + a.args]
+    if a.vararg: names.append("*" + a.vararg.arg)
+    names += [x.arg for x in a.kwonlyargs]
+    if a.kwarg: names.append("**" + a.kwarg.arg)
+    return "(" + ", ".join(names) + ")"
+def walk(nodes, depth):
+    for n in nodes:
+        if isinstance(n, ast.ClassDef):
+            print(f"{n.lineno:>6}  {'    ' * depth}class {n.name}")
+            walk(n.body, depth + 1)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            print(f"{n.lineno:>6}  {'    ' * depth}def {n.name}{sig(n)}")
+            walk(n.body, depth + 1)  # nested functions, e.g. decorator wrappers
+for path in files:
+    rel = os.path.relpath(path)
+    try:
+        tree = ast.parse(open(path, encoding="utf-8", errors="replace").read())
+    except SyntaxError as e:
+        print(f"{rel}: syntax error on line {e.lineno}")
+        continue
+    defs = [n for n in tree.body if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))]
+    if not defs:
+        if len(files) == 1:
+            print(f"{rel}  (no classes or functions)")
+        continue
+    print(rel)
+    walk(tree.body, 1)
+"""
+
+
 class ToolError(Exception):
     """A problem the model should see and recover from."""
 
@@ -150,7 +210,7 @@ class ToolExecutor:
 
     @staticmethod
     def _bad_args_message(call: ToolCall, error: TypeError) -> str:
-        spec = next((t for t in TOOL_SPECS if t.name == call.name), None)
+        spec = next((t for t in [*TOOL_SPECS, OUTLINE_SPEC] if t.name == call.name), None)
         if spec is None:
             return f"Bad arguments for {call.name}: {error}"
         props = spec.parameters.get("properties", {})
@@ -181,6 +241,13 @@ class ToolExecutor:
         if res.exit_code != 0:
             raise ToolError(res.output.strip() or f"Cannot list {rel}")
         return res.output.strip() or "(empty directory)"
+
+    def _tool_outline(self, path: str = ".") -> str:
+        rel = normalize_path(path)
+        res = self.sandbox.exec(f"python3 -c {shlex.quote(OUTLINE_SCRIPT)} {shlex.quote(rel)}", timeout=60)
+        if res.exit_code != 0:
+            raise ToolError(res.output.strip() or f"Cannot outline {rel}")
+        return res.output.strip() or "No Python files found."
 
     def _tool_read_file(self, path: str, start_line: int | None = None, end_line: int | None = None) -> str:
         lines = self.sandbox.read_file(path).splitlines()

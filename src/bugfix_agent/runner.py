@@ -13,6 +13,7 @@ from typing import Any, Callable
 from rich.console import Console
 
 from .agent import AgentResult, BugFixAgent
+from .features import Features
 from .llm import ConversationFactory
 from .patch import diff_trees
 from .sandbox import Sandbox, make_sandbox
@@ -32,6 +33,7 @@ class RunReport:
     patch: str
     run_dir: str
     checks: dict[str, Any] | None = None  # results of a post-run check (e.g. hidden tests)
+    features: list[str] | None = None
 
 
 def run_task(
@@ -48,6 +50,7 @@ def run_task(
     console: Console | None = None,
     verify_tests: bool = True,
     post_check: PostCheck | None = None,
+    features: Features = Features(),
 ) -> RunReport:
     console = console or Console(quiet=True)
     repo = repo.resolve()
@@ -57,7 +60,7 @@ def run_task(
     run_dir.mkdir(parents=True)
 
     with make_sandbox(sandbox_kind, repo, setup_cmd) as sandbox:
-        agent = BugFixAgent(factory, sandbox, max_steps=max_steps, console=console)
+        agent = BugFixAgent(factory, sandbox, max_steps=max_steps, console=console, features=features)
         result = agent.run(issue, test_cmd)
 
         tests_passed, test_output = None, ""
@@ -86,6 +89,7 @@ def run_task(
         patch=patch,
         run_dir=str(run_dir),
         checks=checks,
+        features=features.enabled,
     )
 
     (run_dir / "patch.diff").write_text(patch)

@@ -26,6 +26,7 @@ from typing import Any
 
 from rich.console import Console
 
+from .features import Features
 from .llm import ConversationFactory
 from .runner import run_task
 from .sandbox import LocalSandbox, Sandbox, SandboxError
@@ -152,8 +153,10 @@ def validate_task(task: Task) -> Validation:
 
 # -- running ---------------------------------------------------------------------
 
-def slug(model_label: str) -> str:
-    return model_label.replace("/", "__").replace(":", "_")
+def slug(model_label: str, features: Features = Features()) -> str:
+    base = model_label.replace("/", "__").replace(":", "_")
+    # The baseline keeps the plain name, so results from before features existed still match.
+    return base if not features.enabled else f"{base}__{features.label}"
 
 
 def _load_results(path: Path) -> dict[str, Any]:
@@ -185,12 +188,14 @@ def run_bench(
     rerun: bool = False,
     console: Console | None = None,
     agent_console: Console | None = None,
+    features: Features = Features(),
 ) -> Path:
     """Run every task, saving after each one. Re-running resumes where it stopped."""
     console = console or Console(quiet=True)
-    path = results_dir / f"{slug(model_label)}.json"
+    path = results_dir / f"{slug(model_label, features)}.json"
     data = _load_results(path)
-    data.update(model=model_label, max_steps=max_steps, sandbox=sandbox_kind)
+    data.update(model=model_label, variant=features.label, features=features.enabled,
+                max_steps=max_steps, sandbox=sandbox_kind)
     data.pop("stopped", None)
 
     for i, task in enumerate(tasks, 1):
@@ -207,8 +212,8 @@ def run_bench(
             report = run_task(
                 repo=task.repo, issue=task.issue, factory=factory, model_label=model_label,
                 test_cmd=task.test_cmd, sandbox_kind=sandbox_kind, max_steps=max_steps,
-                runs_dir=runs_dir / slug(model_label), console=agent_console,
-                verify_tests=False, post_check=lambda sb, t=task: check_task(sb, t),
+                runs_dir=runs_dir / slug(model_label, features), console=agent_console,
+                verify_tests=False, post_check=lambda sb, t=task: check_task(sb, t), features=features,
             )
             a, c = report.agent, report.checks or {}
             resolved = bool(c.get("hidden_passed") and c.get("visible_passed"))
@@ -219,6 +224,7 @@ def run_bench(
                 input_tokens=a.input_tokens, output_tokens=a.output_tokens,
                 duration_s=a.duration_s, patch_lines=report.patch.count("\n"),
                 run_dir=report.run_dir, error=a.summary if a.status == "llm_error" else None,
+                interventions=a.interventions,
             )
         except SandboxError as e:
             record.update(status="sandbox_error", resolved=False, error=str(e))
@@ -260,6 +266,9 @@ def summarize(data: dict[str, Any], task_ids: list[str] | None = None) -> dict[s
     price = PRICES.get(data.get("model", ""))
     return {
         "model": data.get("model"),
+        "variant": data.get("variant", "baseline"),
+        "median_tokens": statistics.median(
+            [v.get("input_tokens", 0) + v.get("output_tokens", 0) for v in done.values()]) if done else 0,
         "attempted": len(done),
         "errors": len(recs) - len(done),
         "resolved": len(resolved),
@@ -286,8 +295,8 @@ def write_report(results_dir: Path, tasks: list[Task], out: Path) -> str:
         "A bug counts as **resolved** only if tests the agent never saw pass, "
         "and the project's original tests still pass.",
         "",
-        "| Model | Resolved | Easy | Medium | Hard | Said \"fixed\" but wasn't | Median steps | Median time | Tokens in / out | Cost |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Variant | Resolved | Easy | Medium | Hard | Said \"fixed\" but wasn't | Median steps | Median time | Median tokens / bug | Cost |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for data in runs:
         s = summarize(data, ids)
@@ -295,13 +304,13 @@ def write_report(results_dir: Path, tasks: list[Task], out: Path) -> str:
         cost = "free tier" if s["free"] else f"${s['cost_usd']:.2f}"
         note = f" ({s['errors']} not run)" if s["errors"] else ""
         lines.append(
-            f"| `{s['model']}` | **{s['resolved']}/{s['attempted']} ({s['rate']:.0%})**{note} | "
+            f"| `{s['model']}` | {s['variant']} | **{s['resolved']}/{s['attempted']} ({s['rate']:.0%})**{note} | "
             + " | ".join(diff)
             + f" | {s['false_success']} | {s['median_steps']:g} | {s['median_seconds']:.0f}s | "
-            f"{s['tokens_in']:,} / {s['tokens_out']:,} | {cost} |"
+            f"{s['median_tokens']:,.0f} | {cost} |"
         )
     lines += ["", "## Per task", "", "| Task | Difficulty | Category | " + " | ".join(
-        f"`{d.get('model')}`" for d in runs) + " |", "|---|---|---|" + "---|" * len(runs)]
+        f"`{d.get('model')}` {d.get('variant', 'baseline')}" for d in runs) + " |", "|---|---|---|" + "---|" * len(runs)]
     for t in tasks:
         cells = []
         for data in runs:

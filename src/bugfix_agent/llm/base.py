@@ -61,6 +61,12 @@ class Conversation(ABC):
     def add_tool_results(self, results: list[ToolResult]) -> None:
         """Answer every tool call from the last turn, in one go."""
 
+    def compact(self, keep_last: int) -> None:
+        """Shorten old tool outputs, keeping the `keep_last` most recent ones in full.
+
+        Optional: backends that can't safely edit their history leave it as is.
+        """
+
 
 # (system_prompt, tools) -> a fresh Conversation
 ConversationFactory = Callable[[str, list[ToolSpec]], Conversation]

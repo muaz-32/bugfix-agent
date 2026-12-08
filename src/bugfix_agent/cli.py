@@ -19,6 +19,7 @@ from rich.prompt import Confirm
 from rich.syntax import Syntax
 from rich.table import Table
 
+from .features import DESCRIPTIONS, Features
 from .llm import ConfigError, build_conversation_factory
 from .runner import RunReport, run_task
 from .sandbox import SandboxError
@@ -44,6 +45,13 @@ def _add_run_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--model", help="Overrides LLM_MODEL.")
     p.add_argument("--max-steps", type=int, default=40)
     p.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    _add_features_option(p)
+
+
+def _add_features_option(p: argparse.ArgumentParser) -> None:
+    help_lines = "; ".join(f"{name}: {text}" for name, text in DESCRIPTIONS.items())
+    p.add_argument("--features", default="", metavar="LIST",
+                   help=f"Comma-separated agent improvements, or 'all' (default: none, the baseline). {help_lines}")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -80,6 +88,7 @@ def _parser() -> argparse.ArgumentParser:
     brun.add_argument("--rerun", action="store_true", help="Run tasks again even if they already have results.")
     brun.add_argument("--verbose", action="store_true", help="Show every agent step.")
     brun.add_argument("--runs-dir", type=Path, default=Path("runs/bench"))
+    _add_features_option(brun)
 
     bsub.add_parser("validate", parents=[common], help="Check each task: buggy code fails, reference fix passes.")
     brep = bsub.add_parser("report", parents=[common], help="Write the results table.")
@@ -111,7 +120,8 @@ def _show_report(console: Console, report: RunReport) -> None:
 def _run(console: Console, args, repo: Path, issue_text: str) -> RunReport | None:
     try:
         factory, model_label = build_conversation_factory(args.provider, args.model)
-    except ConfigError as e:
+        features = Features.parse(args.features)
+    except (ConfigError, ValueError) as e:
         console.print(f"[red]Config error:[/red] {e}")
         return None
 
@@ -119,14 +129,15 @@ def _run(console: Console, args, repo: Path, issue_text: str) -> RunReport | Non
     if args.sandbox == "local":
         console.print("[yellow]Warning: local sandbox runs model-written commands on your machine.[/yellow]")
     console.print(Panel.fit(
-        f"[bold]Repo:[/bold] {repo}\n[bold]Model:[/bold] {model_label}\n[bold]Sandbox:[/bold] {args.sandbox}",
+        f"[bold]Repo:[/bold] {repo}\n[bold]Model:[/bold] {model_label}\n[bold]Sandbox:[/bold] {args.sandbox}"
+        f"\n[bold]Features:[/bold] {features.label}",
         title="bugfix-agent",
     ))
     try:
         report = run_task(
             repo=repo, issue=issue_text, factory=factory, model_label=model_label,
             test_cmd=args.test_cmd, setup_cmd=setup_cmd, sandbox_kind=args.sandbox,
-            max_steps=args.max_steps, runs_dir=args.runs_dir, console=console,
+            max_steps=args.max_steps, runs_dir=args.runs_dir, console=console, features=features,
         )
     except SandboxError as e:
         console.print(f"[red]Sandbox error:[/red] {e}")
@@ -246,11 +257,13 @@ def cmd_bench(console: Console, args) -> int:
 
     try:
         factory, model_label = build_conversation_factory(args.provider, args.model)
-    except ConfigError as e:
+        features = Features.parse(args.features)
+    except (ConfigError, ValueError) as e:
         console.print(f"[red]Config error:[/red] {e}")
         return 2
     console.print(Panel.fit(
         f"[bold]Tasks:[/bold] {len(tasks)}\n[bold]Model:[/bold] {model_label}\n"
+        f"[bold]Features:[/bold] {features.label}\n"
         f"[bold]Sandbox:[/bold] {args.sandbox}   [bold]Max steps:[/bold] {args.max_steps}",
         title="bugfix-agent benchmark",
     ))
@@ -259,6 +272,7 @@ def cmd_bench(console: Console, args) -> int:
             tasks, factory=factory, model_label=model_label, results_dir=args.results_dir,
             runs_dir=args.runs_dir, sandbox_kind=args.sandbox, max_steps=args.max_steps,
             rerun=args.rerun, console=console, agent_console=console if args.verbose else None,
+            features=features,
         )
     except KeyboardInterrupt:
         console.print("\n[yellow]Stopped. Results so far are saved; run the same command to resume.[/yellow]")

@@ -80,6 +80,7 @@ class OpenAICompatConversation(Conversation):
         ]
         self._messages: list[dict] = [{"role": "system", "content": system}]
         self.tool_json_retries = 0
+        self._trimmed: set[str] = set()
 
     def add_user_message(self, text: str) -> None:
         self._messages.append({"role": "user", "content": text})
@@ -163,6 +164,25 @@ class OpenAICompatConversation(Conversation):
             input_tokens=(usage.prompt_tokens or 0) if usage else 0,
             output_tokens=(usage.completion_tokens or 0) if usage else 0,
         )
+
+    TRIM_OVER_CHARS = 800  # outputs longer than this get shortened once they're old
+    TRIM_KEEP_CHARS = 300
+
+    def compact(self, keep_last: int) -> None:
+        """Every request re-sends the whole history, so long old outputs (whole files,
+        test logs) cost tokens on every later step. Keep their start and a note instead."""
+        tool_msgs = [m for m in self._messages if m.get("role") == "tool"]
+        old = tool_msgs[:-keep_last] if keep_last else tool_msgs
+        for m in old:
+            content = m.get("content") or ""
+            # Tracked by call id: extra keys in a message would be sent to the provider.
+            if len(content) > self.TRIM_OVER_CHARS and m["tool_call_id"] not in self._trimmed:
+                m["content"] = (
+                    content[: self.TRIM_KEEP_CHARS]
+                    + f"\n[... {len(content) - self.TRIM_KEEP_CHARS} more characters trimmed to save space;"
+                    " run the tool again if you need them ...]"
+                )
+                self._trimmed.add(m["tool_call_id"])
 
     def add_tool_results(self, results: list[ToolResult]) -> None:
         for r in results:

@@ -10,12 +10,21 @@ from typing import Any
 from rich.console import Console
 from rich.markup import escape
 
+from .features import Features
 from .llm import ConversationFactory, ToolCall, ToolResult
-from .prompts import NUDGE_NO_TOOL_CALL, SYSTEM_PROMPT, build_task_prompt
+from .prompts import (
+    NUDGE_NO_TOOL_CALL,
+    REVIEW_BEFORE_FINISH,
+    SYSTEM_PROMPT,
+    build_task_prompt,
+    gate_rejection,
+)
 from .sandbox import Sandbox
-from .tools import TOOL_SPECS, ToolExecutor
+from .tools import OUTLINE_SPEC, TOOL_SPECS, ToolExecutor, truncate
 
 MAX_IDLE_TURNS = 3  # turns in a row without a tool call before giving up
+MAX_GATE_REJECTIONS = 2  # after this many, accept `finish` even if tests still fail
+TRIM_KEEP_LAST = 4  # with the `trim` feature, the most recent tool outputs stay in full
 
 
 @dataclass
@@ -28,6 +37,8 @@ class AgentResult:
     output_tokens: int
     duration_s: float
     trajectory: list[dict[str, Any]] = field(default_factory=list)
+    # How often each harness intervention happened (reviews, gate rejections, ...).
+    interventions: dict[str, int] = field(default_factory=dict)
 
 
 class BugFixAgent:
@@ -40,18 +51,27 @@ class BugFixAgent:
         command_timeout: int = 120,
         max_output_chars: int = 12_000,
         console: Console | None = None,
+        features: Features = Features(),
     ) -> None:
         self.new_conversation = new_conversation
         self.sandbox = sandbox
         self.max_steps = max_steps
         self.executor = ToolExecutor(sandbox, command_timeout=command_timeout, max_output_chars=max_output_chars)
         self.console = console or Console(quiet=True)
+        self.features = features
 
     def run(self, issue: str, test_cmd: str | None = None) -> AgentResult:
         started = time.monotonic()
-        conv = self.new_conversation(SYSTEM_PROMPT, TOOL_SPECS)
+        f = self.features
+        tools = TOOL_SPECS + ([OUTLINE_SPEC] if f.outline else [])
+        conv = self.new_conversation(SYSTEM_PROMPT, tools)
         tree = self.executor._tool_list_files(".", 2)
-        conv.add_user_message(build_task_prompt(issue, test_cmd, tree))
+        initial_tests = None
+        if f.prerun and test_cmd:
+            res = self.sandbox.exec(test_cmd, timeout=self.executor.command_timeout)
+            initial_tests = truncate(f"[exit code {res.exit_code}]\n{res.output}", 4000)
+        conv.add_user_message(build_task_prompt(issue, test_cmd, tree, initial_tests))
+        interventions = {"reviews": 0, "gate_rejections": 0}
 
         trajectory: list[dict[str, Any]] = []
         status, summary, claimed = "max_steps", "", False
@@ -104,6 +124,16 @@ class BugFixAgent:
                     self._show_result(result)
                     results.append(result)
 
+            if finish_call is not None:
+                # Runs after the turn's other calls, so their edits are already applied.
+                pushback = self._finish_pushback(finish_call, test_cmd, interventions)
+                if pushback:
+                    i = next(i for i, r in enumerate(results) if r.call_id == finish_call.id)
+                    results[i] = ToolResult(finish_call.id, "finish", pushback)
+                    record["pushback"] = pushback.splitlines()[0]
+                    self.console.print(f"  [yellow]↺ {escape(pushback.splitlines()[0][:140])}[/]")
+                    finish_call = None
+
             remaining = self.max_steps - step
             if finish_call is None and remaining in (5, 1):
                 results[-1].content += (
@@ -111,6 +141,8 @@ class BugFixAgent:
                 )
 
             conv.add_tool_results(results)
+            if f.trim:
+                conv.compact(keep_last=TRIM_KEEP_LAST)
             record["results"] = [
                 {"name": r.name, "is_error": r.is_error, "content": r.content} for r in results
             ]
@@ -131,7 +163,22 @@ class BugFixAgent:
             output_tokens=tokens_out,
             duration_s=round(time.monotonic() - started, 1),
             trajectory=trajectory,
+            interventions={k: v for k, v in interventions.items() if v},
         )
+
+    def _finish_pushback(self, call: ToolCall, test_cmd: str | None, counts: dict[str, int]) -> str | None:
+        """With `review`/`gate` enabled, a reason to keep working instead of finishing."""
+        if not call.arguments.get("success", True):
+            return None  # giving up is always allowed
+        if self.features.review and counts["reviews"] == 0:
+            counts["reviews"] += 1
+            return REVIEW_BEFORE_FINISH
+        if self.features.gate and test_cmd and counts["gate_rejections"] < MAX_GATE_REJECTIONS:
+            res = self.sandbox.exec(test_cmd, timeout=600)
+            if res.exit_code != 0:
+                counts["gate_rejections"] += 1
+                return gate_rejection(test_cmd, truncate(res.output, 3000))
+        return None
 
     # -- console output -----------------------------------------------------
     def _show_turn(self, step: int, text: str, calls: list[ToolCall]) -> None:

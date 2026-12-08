@@ -124,7 +124,7 @@ def test_report_table(tasks_dir, tmp_path):
     bench.run_bench(tasks, factory=scripted([edit(*FIX_LEAP), FINISH], [FINISH]), model_label="scripted/model",
                     results_dir=results, runs_dir=tmp_path / "runs", sandbox_kind="local")
     text = bench.write_report(results, tasks, tmp_path / "RESULTS.md")
-    assert "| `scripted/model` | **1/2 (50%)** | 1/2 | 0/0 | 0/0 | 1 |" in text
+    assert "| `scripted/model` | baseline | **1/2 (50%)** | 1/2 | 0/0 | 0/0 | 1 |" in text
     assert "| leap-year | easy | dates | ✅" in text
     assert "| median-even | easy | math | ❌" in text
 
@@ -149,3 +149,20 @@ def test_stops_at_rate_limit(tasks_dir, tmp_path):
     assert len(calls) == 1
     assert data["stopped"] == "rate_limit"
     assert "median-even" not in data["tasks"]
+
+
+def test_variants_get_their_own_results(tasks_dir, tmp_path):
+    from bugfix_agent.features import Features
+
+    tasks = bench.load_tasks(tasks_dir, ["leap-year"])
+    results = tmp_path / "results"
+    common = dict(model_label="scripted/model", results_dir=results, runs_dir=tmp_path / "runs", sandbox_kind="local")
+    bench.run_bench(tasks, factory=scripted([edit(*FIX_LEAP), FINISH]), **common)
+    path = bench.run_bench(tasks, factory=scripted([edit(*FIX_LEAP), FINISH, FINISH]),
+                           features=Features(review=True), **common)
+    assert sorted(p.name for p in results.iterdir()) == ["scripted__model.json", "scripted__model__review.json"]
+    data = json.loads(path.read_text())
+    assert data["variant"] == "review" and data["features"] == ["review"]
+    assert data["tasks"]["leap-year"]["interventions"] == {"reviews": 1}
+    text = bench.write_report(results, tasks, tmp_path / "RESULTS.md")
+    assert "| `scripted/model` | baseline |" in text and "| `scripted/model` | review |" in text
