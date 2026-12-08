@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import statistics
 import tempfile
 import time
@@ -33,7 +34,7 @@ from .sandbox import LocalSandbox, Sandbox, SandboxError
 
 HIDDEN_DIR = "_hidden_tests"
 DEFAULT_TEST_CMD = "python -m pytest -q -p no:cacheprovider"
-DIFFICULTIES = ("easy", "medium", "hard")
+DIFFICULTIES = ("easy", "medium", "hard", "expert")
 
 # USD per million tokens (input, output). Free tiers cost nothing.
 PRICES = {
@@ -176,6 +177,11 @@ def _save_results(path: Path, data: dict[str, Any]) -> None:
 RETRYABLE = {"llm_error", "sandbox_error"}
 
 
+def _redact(text: str) -> str:
+    """Provider error messages can include account identifiers; results files get published."""
+    return re.sub(r"org_[A-Za-z0-9]+", "org_…", text)
+
+
 def run_bench(
     tasks: list[Task],
     *,
@@ -223,11 +229,12 @@ def run_bench(
                 claimed_success=a.claimed_success, steps=a.steps,
                 input_tokens=a.input_tokens, output_tokens=a.output_tokens,
                 duration_s=a.duration_s, patch_lines=report.patch.count("\n"),
-                run_dir=report.run_dir, error=a.summary if a.status == "llm_error" else None,
+                run_dir=report.run_dir,
+                error=_redact(a.summary) if a.status in ("llm_error", "context_limit") else None,
                 interventions=a.interventions,
             )
         except SandboxError as e:
-            record.update(status="sandbox_error", resolved=False, error=str(e))
+            record.update(status="sandbox_error", resolved=False, error=_redact(str(e)))
         record["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         data["tasks"][task.id] = record
         data["updated"] = record["finished_at"]
@@ -295,14 +302,16 @@ def write_report(results_dir: Path, tasks: list[Task], out: Path) -> str:
         "A bug counts as **resolved** only if tests the agent never saw pass, "
         "and the project's original tests still pass.",
         "",
-        "| Model | Variant | Resolved | Easy | Medium | Hard | Said \"fixed\" but wasn't | Median steps | Median time | Median tokens / bug | Cost |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Variant | Resolved | " + " | ".join(d.title() for d in DIFFICULTIES)
+        + " | Said \"fixed\" but wasn't | Median steps | Median time | Median tokens / bug | Cost |",
+        "|---|---|---|" + "---|" * len(DIFFICULTIES) + "---|---|---|---|---|",
     ]
     for data in runs:
         s = summarize(data, ids)
         diff = [f"{s['by_difficulty'][d][0]}/{s['by_difficulty'][d][1]}" for d in DIFFICULTIES]
         cost = "free tier" if s["free"] else f"${s['cost_usd']:.2f}"
-        note = f" ({s['errors']} not run)" if s["errors"] else ""
+        not_run = len(ids) - s["attempted"]
+        note = f" ({not_run} not run)" if not_run else ""
         lines.append(
             f"| `{s['model']}` | {s['variant']} | **{s['resolved']}/{s['attempted']} ({s['rate']:.0%})**{note} | "
             + " | ".join(diff)

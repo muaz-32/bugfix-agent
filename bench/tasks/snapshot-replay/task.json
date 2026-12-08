@@ -1,0 +1,6 @@
+{
+  "id": "snapshot-replay",
+  "title": "Balances off by one transaction after snapshots",
+  "difficulty": "expert",
+  "category": "off-by-one"
+}

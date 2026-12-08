@@ -124,7 +124,7 @@ def test_report_table(tasks_dir, tmp_path):
     bench.run_bench(tasks, factory=scripted([edit(*FIX_LEAP), FINISH], [FINISH]), model_label="scripted/model",
                     results_dir=results, runs_dir=tmp_path / "runs", sandbox_kind="local")
     text = bench.write_report(results, tasks, tmp_path / "RESULTS.md")
-    assert "| `scripted/model` | baseline | **1/2 (50%)** | 1/2 | 0/0 | 0/0 | 1 |" in text
+    assert "| `scripted/model` | baseline | **1/2 (50%)** | 1/2 | 0/0 | 0/0 | 0/0 | 1 |" in text
     assert "| leap-year | easy | dates | ✅" in text
     assert "| median-even | easy | math | ❌" in text
 
@@ -166,3 +166,25 @@ def test_variants_get_their_own_results(tasks_dir, tmp_path):
     assert data["tasks"]["leap-year"]["interventions"] == {"reviews": 1}
     text = bench.write_report(results, tasks, tmp_path / "RESULTS.md")
     assert "| `scripted/model` | baseline |" in text and "| `scripted/model` | review |" in text
+
+
+def test_context_limit_counts_as_attempted_and_failed(tasks_dir, tmp_path):
+    tasks = bench.load_tasks(tasks_dir, ["leap-year"])
+
+    class TooBig(Exception):
+        status_code = 413
+
+    class Overflowing(ScriptedConversation):
+        def next_turn(self):
+            raise TooBig("Request too large for model in organization `org_abc123`")
+
+    kwargs = dict(model_label="scripted/model", results_dir=tmp_path / "results",
+                  runs_dir=tmp_path / "runs", sandbox_kind="local")
+    path = bench.run_bench(tasks, factory=lambda s, t: Overflowing([]), **kwargs)
+    rec = json.loads(path.read_text())["tasks"]["leap-year"]
+    assert rec["status"] == "context_limit" and not rec["resolved"]
+    assert "org_abc123" not in rec["error"] and "org_…" in rec["error"]  # account ids never saved
+    s = bench.summarize(json.loads(path.read_text()))
+    assert (s["attempted"], s["resolved"], s["errors"]) == (1, 0, 0)
+    # Not retried on resume: a resumed run makes no model calls.
+    bench.run_bench(tasks, factory=scripted(), **kwargs)

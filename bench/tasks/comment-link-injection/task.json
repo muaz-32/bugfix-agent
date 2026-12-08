@@ -1,0 +1,6 @@
+{
+  "id": "comment-link-injection",
+  "title": "User comments can inject JavaScript links",
+  "difficulty": "expert",
+  "category": "security"
+}

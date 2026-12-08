@@ -29,7 +29,7 @@ TRIM_KEEP_LAST = 4  # with the `trim` feature, the most recent tool outputs stay
 
 @dataclass
 class AgentResult:
-    status: str  # finished | max_steps | refused | no_tool_calls | llm_error
+    status: str  # finished | max_steps | refused | no_tool_calls | context_limit | llm_error
     claimed_success: bool
     summary: str
     steps: int
@@ -39,6 +39,22 @@ class AgentResult:
     trajectory: list[dict[str, Any]] = field(default_factory=list)
     # How often each harness intervention happened (reviews, gate rejections, ...).
     interventions: dict[str, int] = field(default_factory=dict)
+
+
+CONTEXT_LIMIT_PHRASES = (
+    "request too large",          # Groq: request bigger than the per-minute token limit
+    "context_length_exceeded",    # OpenAI-compatible APIs
+    "maximum context length",
+    "prompt is too long",         # Anthropic
+)
+
+
+def is_context_limit(e: Exception) -> bool:
+    """True if a provider error means the request (the conversation so far) is too big."""
+    if getattr(e, "status_code", None) == 413:
+        return True
+    text = str(e).lower()
+    return any(phrase in text for phrase in CONTEXT_LIMIT_PHRASES)
 
 
 class BugFixAgent:
@@ -56,9 +72,12 @@ class BugFixAgent:
         self.new_conversation = new_conversation
         self.sandbox = sandbox
         self.max_steps = max_steps
-        self.executor = ToolExecutor(sandbox, command_timeout=command_timeout, max_output_chars=max_output_chars)
-        self.console = console or Console(quiet=True)
         self.features = features
+        self.executor = ToolExecutor(
+            sandbox, command_timeout=command_timeout, max_output_chars=max_output_chars,
+            fix_line_numbers=features.edit_hints,
+        )
+        self.console = console or Console(quiet=True)
 
     def run(self, issue: str, test_cmd: str | None = None) -> AgentResult:
         started = time.monotonic()
@@ -83,7 +102,10 @@ class BugFixAgent:
                 turn = conv.next_turn()
             except Exception as e:  # provider error that survived the SDK's retries
                 detail = getattr(e, "body", None)  # SDK API errors carry the provider's message here
-                status, summary = "llm_error", f"{type(e).__name__}: {e}" + (f"\n{detail}" if detail else "")
+                summary = f"{type(e).__name__}: {e}" + (f"\n{detail}" if detail else "")
+                # The conversation outgrew what the model accepts in one request. Unlike a rate
+                # limit this won't pass on a retry: the agent ran out of room, so it's a failure.
+                status = "context_limit" if is_context_limit(e) else "llm_error"
                 self.console.print(f"[red]LLM error:[/red] {escape(summary)}")
                 break
 

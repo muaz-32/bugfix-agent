@@ -1,0 +1,6 @@
+{
+  "id": "env-config-types",
+  "title": "Environment overrides get the wrong types",
+  "difficulty": "expert",
+  "category": "config"
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 
 from .llm import ToolCall, ToolResult, ToolSpec
@@ -171,6 +172,18 @@ for path in files:
 """
 
 
+# read_file shows lines as "   12| code"; models sometimes copy that prefix into edits.
+LINE_NUMBER_PREFIX = re.compile(r"^ *\d+\| ?", re.M)
+
+
+def strip_line_numbers(text: str) -> str | None:
+    """`text` without read_file line numbers, if every non-blank line has one; else None."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines or not all(LINE_NUMBER_PREFIX.match(line) for line in lines):
+        return None
+    return LINE_NUMBER_PREFIX.sub("", text)
+
+
 class ToolError(Exception):
     """A problem the model should see and recover from."""
 
@@ -189,10 +202,18 @@ def _numbered(lines: list[str], first: int) -> str:
 
 
 class ToolExecutor:
-    def __init__(self, sandbox: Sandbox, *, command_timeout: int = 120, max_output_chars: int = 12_000):
+    def __init__(
+        self,
+        sandbox: Sandbox,
+        *,
+        command_timeout: int = 120,
+        max_output_chars: int = 12_000,
+        fix_line_numbers: bool = False,
+    ):
         self.sandbox = sandbox
         self.command_timeout = command_timeout
         self.max_output_chars = max_output_chars
+        self.fix_line_numbers = fix_line_numbers  # the `edit_hints` feature
 
     def execute(self, call: ToolCall) -> ToolResult:
         if call.parse_error:
@@ -277,6 +298,19 @@ class ToolExecutor:
     def _tool_edit_file(self, path: str, old_text: str, new_text: str) -> str:
         content = self.sandbox.read_file(path)
         count = content.count(old_text)
+        note = ""
+        if count == 0 and self.fix_line_numbers:
+            cleaned = strip_line_numbers(old_text)
+            if cleaned is not None:
+                if content.count(cleaned) == 0:
+                    raise ToolError(
+                        f"old_text was not found in {path}. It includes the line numbers that read_file "
+                        "shows (like '   12| '); those aren't part of the file, so leave them out."
+                    )
+                old_text, count = cleaned, content.count(cleaned)
+                new_text = strip_line_numbers(new_text) or new_text
+                note = ("Note: your edit included read_file's line numbers ('   12| '), which aren't part "
+                        "of the file. I removed them; leave them out next time.\n")
         if count == 0:
             raise ToolError(
                 f"old_text was not found in {path}. Re-read the file and copy the text exactly, "
@@ -292,7 +326,7 @@ class ToolExecutor:
         new_lines = updated.splitlines()
         lo = max(1, start_line - 3)
         hi = min(len(new_lines), start_line + new_text.count("\n") + 3)
-        return f"Edited {path}. Lines {lo}-{hi} now read:\n" + _numbered(new_lines[lo - 1 : hi], lo)
+        return note + f"Edited {path}. Lines {lo}-{hi} now read:\n" + _numbered(new_lines[lo - 1 : hi], lo)
 
     def _tool_write_file(self, path: str, content: str) -> str:
         self.sandbox.write_file(path, content)

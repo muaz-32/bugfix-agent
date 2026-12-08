@@ -1,0 +1,6 @@
+{
+  "id": "unicode-table-width",
+  "title": "CLI tables misaligned for accents and CJK",
+  "difficulty": "expert",
+  "category": "unicode"
+}

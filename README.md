@@ -80,7 +80,11 @@ bugfix-agent github https://github.com/OWNER/REPO/issues/12
 
 ## Benchmark
 
-[`bench/tasks/`](bench/tasks/) holds 25 bugs (8 easy, 11 medium, 6 hard) in small Python projects: off-by-one errors, Python gotchas such as mutable defaults and exhausted generators, parsing bugs, caching bugs, money rounding, and a path-traversal security bug. Each task has:
+[`bench/tasks/`](bench/tasks/) holds 35 bugs (8 easy, 11 medium, 6 hard, 10 expert) in small Python projects: off-by-one errors, Python gotchas such as mutable defaults and exhausted generators, parsing bugs, caching bugs, money rounding, and a path-traversal security bug.
+
+The **expert** tasks were added after the first model fixed all 25 of the others. They're built to be hard in the ways real bugs are: the issue describes symptoms rather than the cause, the project has several modules, the fix is often needed in two places (fixing only the spot the issue points at isn't enough), and the hidden tests check the rule the issue states rather than one example. For instance, "only http, https and mailto links" is also tested with a disguised `jav&#x61;script:` link.
+
+Each task has:
 
 - `issue.md`: the bug report the agent gets, written like a user would write it;
 - `repo/`: the buggy project with its normal tests;
@@ -124,7 +128,7 @@ pytest
 - [x] **Stage 1:** agent loop, tools, Docker sandbox, multi-provider LLM layer, independent verification
 - [x] **Stage 2:** GitHub integration: read a real issue, open a pull request with the patch after human approval
 - [x] **Stage 3:** benchmark of 25 bugs with hidden tests; solve rate, steps, time and tokens per model
-- [ ] **Stage 4:** improve the agent and measure each change. Five opt-in improvements are built ([below](#agent-features)); measuring them needs harder bugs, since the baseline already fixes all 25
+- [ ] **Stage 4:** improve the agent and measure each change. Six opt-in improvements are built ([below](#agent-features)) and 10 expert bugs were added to measure them, since the baseline fixed all 25 of the original bugs
 - [ ] **Stage 5:** web UI that streams the agent's steps live, plus a demo video
 
 ## Results
@@ -134,6 +138,10 @@ pytest
 | Groq `openai/gpt-oss-120b` (free) | **25/25** | 8/8 | 11/11 | 6/6 | 0 | 9 | 69s | 15,308 | $0 |
 
 Every fix was checked against hidden tests the agent never saw. Full table: [bench/RESULTS.md](bench/RESULTS.md). Raw results: [bench/results/](bench/results/).
+
+The 10 expert bugs are still being run. Early signs: one took the model 14 steps and three times the usual tokens; on another it copied `read_file`'s line numbers into its edits, failed to edit six times, and ran past the free tier's 8,000-token request limit. That's what the `edit_hints` and `trim` features target.
+
+A run that outgrows the model's request limit counts as a failure (`context_limit`), not a provider error to retry.
 
 ## Agent features
 
@@ -146,6 +154,7 @@ Stage 4 improvements are switched on with `--features` (on `fix`, `github` and `
 | `gate` | Doesn't accept "fixed" while the test suite fails (gives up after two rejections) |
 | `outline` | Adds an `outline` tool: every class and function, nested ones included, with line numbers |
 | `trim` | Shortens older long tool outputs in the conversation to save tokens |
+| `edit_hints` | When an edit includes line numbers copied from `read_file` (`   12| `), removes them and tells the model |
 
 ```bash
 bugfix-agent bench run --features all          # results saved separately as the "all-features" variant

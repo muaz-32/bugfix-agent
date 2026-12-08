@@ -14,6 +14,7 @@ DESCRIPTIONS = {
     "gate": "don't accept 'fixed' while the test suite fails",
     "outline": "add an `outline` tool listing classes and functions with line numbers",
     "trim": "shorten older tool outputs in the conversation to save tokens",
+    "edit_hints": "when an edit includes line numbers copied from read_file, remove them and say so",
 }
 
 
@@ -24,6 +25,7 @@ class Features:
     gate: bool = False
     outline: bool = False
     trim: bool = False
+    edit_hints: bool = False
 
     @classmethod
     def parse(cls, text: str | None) -> "Features":

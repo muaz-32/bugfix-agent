@@ -1,0 +1,6 @@
+{
+  "id": "undo-redo-history",
+  "title": "Undo/redo corrupts documents",
+  "difficulty": "expert",
+  "category": "state"
+}

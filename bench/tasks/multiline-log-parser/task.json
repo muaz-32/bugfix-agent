@@ -1,0 +1,6 @@
+{
+  "id": "multiline-log-parser",
+  "title": "Tracebacks and UTC timestamps break log parsing",
+  "difficulty": "expert",
+  "category": "parsing"
+}

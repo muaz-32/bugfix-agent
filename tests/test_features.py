@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from bugfix_agent.agent import BugFixAgent
@@ -142,3 +144,66 @@ def test_trim_runs_in_the_agent_loop():
     with LocalSandbox(EXAMPLE) as sb:
         BugFixAgent(lambda s, t: conv, sb, features=Features(trim=True)).run(ISSUE, TEST_CMD)
     assert calls == [4, 4]
+
+
+# -- edit_hints -----------------------------------------------------------------------
+
+from bugfix_agent.llm import ToolCall
+from bugfix_agent.tools import ToolExecutor, strip_line_numbers
+
+# What the model really sent in a benchmark run: text copied from read_file, line numbers included.
+NUMBERED_OLD = "   25| def bulk_discount_rate(quantity: int) -> float:\n   26|     for min_qty, rate in BULK_TIERS:\n   27|         if quantity > min_qty:\n"
+NUMBERED_NEW = "   25| def bulk_discount_rate(quantity: int) -> float:\n   26|     for min_qty, rate in BULK_TIERS:\n   27|         if quantity >= min_qty:\n"
+
+
+def edit(executor, old, new):
+    return executor.execute(ToolCall("1", "edit_file", {"path": "pricing/cart.py", "old_text": old, "new_text": new}))
+
+
+def test_strip_line_numbers():
+    assert strip_line_numbers("   5| a\n   6| \n   7|   b\n") == "a\n\n  b\n"
+    assert strip_line_numbers("a = 1\n") is None  # nothing to strip
+    assert strip_line_numbers("   5| a\nb\n") is None  # only some lines numbered: leave it alone
+
+
+def test_edit_hints_off_by_default():
+    with LocalSandbox(EXAMPLE) as sb:
+        result = edit(ToolExecutor(sb), NUMBERED_OLD, NUMBERED_NEW)
+    assert result.is_error and "not found" in result.content
+
+
+def test_edit_hints_removes_copied_line_numbers():
+    with LocalSandbox(EXAMPLE) as sb:
+        result = edit(ToolExecutor(sb, fix_line_numbers=True), NUMBERED_OLD, NUMBERED_NEW)
+        assert not result.is_error
+        assert result.content.startswith("Note: your edit included read_file's line numbers")
+        text = sb.read_file("pricing/cart.py")
+    assert "if quantity >= min_qty:" in text
+    assert not re.search(r"^ *\d+\| ", text, re.M)  # no line numbers written into the file
+
+
+def test_edit_hints_explains_when_still_not_found():
+    with LocalSandbox(EXAMPLE) as sb:
+        result = edit(ToolExecutor(sb, fix_line_numbers=True), "   9| nothing like this\n", "x")
+    assert result.is_error and "line numbers that read_file shows" in result.content
+
+
+def test_agent_wires_edit_hints():
+    result, conv, _ = run([[("edit_file", {"path": "pricing/cart.py", "old_text": NUMBERED_OLD, "new_text": NUMBERED_NEW})], [DONE]],
+                          Features(edit_hints=True))
+    assert not conv.tool_results[0][0].is_error
+
+
+# -- context limit ----------------------------------------------------------------------
+
+def test_request_too_large_is_a_failure_not_a_retry():
+    class TooBig(Exception):
+        status_code = 413
+
+    class Overflowing(ScriptedConversation):
+        def next_turn(self):
+            raise TooBig("Request too large for model in organization `org_abc123` on tokens per minute")
+
+    with LocalSandbox(EXAMPLE) as sb:
+        result = BugFixAgent(lambda s, t: Overflowing([]), sb).run(ISSUE, TEST_CMD)
+    assert result.status == "context_limit"

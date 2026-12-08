@@ -1,0 +1,6 @@
+{
+  "id": "inventory-drift",
+  "title": "Stock count drifts upward over time",
+  "difficulty": "expert",
+  "category": "state"
+}

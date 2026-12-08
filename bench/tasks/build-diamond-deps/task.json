@@ -1,0 +1,6 @@
+{
+  "id": "build-diamond-deps",
+  "title": "Shared build dependencies run more than once",
+  "difficulty": "expert",
+  "category": "graphs"
+}
