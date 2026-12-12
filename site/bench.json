@@ -1,0 +1,437 @@
+{
+  "tasks": [
+    {
+      "id": "leap-year",
+      "title": "Year 2000 not treated as a leap year",
+      "difficulty": "easy",
+      "category": "dates"
+    },
+    {
+      "id": "median-even",
+      "title": "Median is wrong for an even number of values",
+      "difficulty": "easy",
+      "category": "math"
+    },
+    {
+      "id": "pagination-last-page",
+      "title": "Last partial page is unreachable",
+      "difficulty": "easy",
+      "category": "off-by-one"
+    },
+    {
+      "id": "retry-attempts",
+      "title": "retry() makes one attempt too few",
+      "difficulty": "easy",
+      "category": "off-by-one"
+    },
+    {
+      "id": "semver-compare",
+      "title": "Version comparison treats 1.10 as older than 1.9",
+      "difficulty": "easy",
+      "category": "comparison"
+    },
+    {
+      "id": "slugify-edges",
+      "title": "URL slugs get stray leading/trailing dashes",
+      "difficulty": "easy",
+      "category": "strings"
+    },
+    {
+      "id": "temperature-precision",
+      "title": "Fahrenheit to Celsius loses precision",
+      "difficulty": "easy",
+      "category": "math"
+    },
+    {
+      "id": "word-frequency",
+      "title": "Word counts are case- and punctuation-sensitive",
+      "difficulty": "easy",
+      "category": "strings"
+    },
+    {
+      "id": "billing-summary-count",
+      "title": "Billing summary reports zero invoices",
+      "difficulty": "medium",
+      "category": "python-gotcha"
+    },
+    {
+      "id": "binary-search-bounds",
+      "title": "Binary search misses first and last elements",
+      "difficulty": "medium",
+      "category": "off-by-one"
+    },
+    {
+      "id": "config-defaults-leak",
+      "title": "Config overrides change the shared defaults",
+      "difficulty": "medium",
+      "category": "python-gotcha"
+    },
+    {
+      "id": "csv-quoted-fields",
+      "title": "CSV import breaks on quoted commas",
+      "difficulty": "medium",
+      "category": "parsing"
+    },
+    {
+      "id": "duration-format",
+      "title": "Durations over an hour show too many minutes",
+      "difficulty": "medium",
+      "category": "dates"
+    },
+    {
+      "id": "flatten-strings",
+      "title": "flatten() crashes on strings",
+      "difficulty": "medium",
+      "category": "recursion"
+    },
+    {
+      "id": "interval-merge",
+      "title": "Overlapping meetings aren't merged when out of order",
+      "difficulty": "medium",
+      "category": "algorithms"
+    },
+    {
+      "id": "query-plus-space",
+      "title": "Plus signs in query strings aren't decoded as spaces",
+      "difficulty": "medium",
+      "category": "web"
+    },
+    {
+      "id": "roman-subtractive",
+      "title": "Roman numerals with subtractive notation parse wrong",
+      "difficulty": "medium",
+      "category": "parsing"
+    },
+    {
+      "id": "session-cleanup-crash",
+      "title": "Session cleanup crashes when sessions expire",
+      "difficulty": "medium",
+      "category": "python-gotcha"
+    },
+    {
+      "id": "shared-default-tags",
+      "title": "Tags leak between articles",
+      "difficulty": "medium",
+      "category": "python-gotcha"
+    },
+    {
+      "id": "invoice-rounding",
+      "title": "Invoices are a cent short",
+      "difficulty": "hard",
+      "category": "numeric"
+    },
+    {
+      "id": "job-queue-fifo",
+      "title": "Equal-priority jobs run newest-first",
+      "difficulty": "hard",
+      "category": "ordering"
+    },
+    {
+      "id": "lru-eviction",
+      "title": "LRU cache evicts recently used entries",
+      "difficulty": "hard",
+      "category": "caching"
+    },
+    {
+      "id": "path-traversal",
+      "title": "Files outside the upload folder can be read",
+      "difficulty": "hard",
+      "category": "security"
+    },
+    {
+      "id": "payment-retry-swallow",
+      "title": "Failed payments are marked as paid",
+      "difficulty": "hard",
+      "category": "error-handling"
+    },
+    {
+      "id": "stale-price-cache",
+      "title": "Checkout charges the old price after a price change",
+      "difficulty": "hard",
+      "category": "caching"
+    },
+    {
+      "id": "build-diamond-deps",
+      "title": "Shared build dependencies run more than once",
+      "difficulty": "expert",
+      "category": "graphs"
+    },
+    {
+      "id": "comment-link-injection",
+      "title": "User comments can inject JavaScript links",
+      "difficulty": "expert",
+      "category": "security"
+    },
+    {
+      "id": "cursor-pagination-ties",
+      "title": "Paging loses orders created in the same second",
+      "difficulty": "expert",
+      "category": "pagination"
+    },
+    {
+      "id": "env-config-types",
+      "title": "Environment overrides get the wrong types",
+      "difficulty": "expert",
+      "category": "config"
+    },
+    {
+      "id": "inventory-drift",
+      "title": "Stock count drifts upward over time",
+      "difficulty": "expert",
+      "category": "state"
+    },
+    {
+      "id": "multiline-log-parser",
+      "title": "Tracebacks and UTC timestamps break log parsing",
+      "difficulty": "expert",
+      "category": "parsing"
+    },
+    {
+      "id": "sliding-window-limit",
+      "title": "Rate limit can be doubled at the minute boundary",
+      "difficulty": "expert",
+      "category": "algorithms"
+    },
+    {
+      "id": "snapshot-replay",
+      "title": "Balances off by one transaction after snapshots",
+      "difficulty": "expert",
+      "category": "off-by-one"
+    },
+    {
+      "id": "undo-redo-history",
+      "title": "Undo/redo corrupts documents",
+      "difficulty": "expert",
+      "category": "state"
+    },
+    {
+      "id": "unicode-table-width",
+      "title": "CLI tables misaligned for accents and CJK",
+      "difficulty": "expert",
+      "category": "unicode"
+    }
+  ],
+  "models": [
+    {
+      "model": "groq/openai/gpt-oss-120b",
+      "summary": {
+        "model": "groq/openai/gpt-oss-120b",
+        "variant": "baseline",
+        "median_tokens": 15847.5,
+        "attempted": 26,
+        "errors": 1,
+        "resolved": 26,
+        "rate": 1.0,
+        "by_difficulty": {
+          "easy": [
+            8,
+            8
+          ],
+          "medium": [
+            11,
+            11
+          ],
+          "hard": [
+            6,
+            6
+          ],
+          "expert": [
+            1,
+            1
+          ]
+        },
+        "false_success": 0,
+        "median_steps": 9.0,
+        "median_seconds": 70.94999999999999,
+        "tokens_in": 442368,
+        "tokens_out": 35593,
+        "cost_usd": 0.0,
+        "free": true
+      },
+      "results": {
+        "leap-year": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 51,
+          "tokens": 15308
+        },
+        "median-even": {
+          "resolved": true,
+          "steps": 8,
+          "claimed": true,
+          "seconds": 50,
+          "tokens": 12605
+        },
+        "pagination-last-page": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 103,
+          "tokens": 17618
+        },
+        "retry-attempts": {
+          "resolved": true,
+          "steps": 8,
+          "claimed": true,
+          "seconds": 54,
+          "tokens": 11433
+        },
+        "semver-compare": {
+          "resolved": true,
+          "steps": 13,
+          "claimed": true,
+          "seconds": 193,
+          "tokens": 30010
+        },
+        "slugify-edges": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 58,
+          "tokens": 13447
+        },
+        "temperature-precision": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 68,
+          "tokens": 13901
+        },
+        "word-frequency": {
+          "resolved": true,
+          "steps": 10,
+          "claimed": true,
+          "seconds": 116,
+          "tokens": 19317
+        },
+        "billing-summary-count": {
+          "resolved": true,
+          "steps": 8,
+          "claimed": true,
+          "seconds": 52,
+          "tokens": 13021
+        },
+        "binary-search-bounds": {
+          "resolved": true,
+          "steps": 10,
+          "claimed": true,
+          "seconds": 96,
+          "tokens": 19503
+        },
+        "config-defaults-leak": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 99,
+          "tokens": 14150
+        },
+        "csv-quoted-fields": {
+          "resolved": true,
+          "steps": 13,
+          "claimed": true,
+          "seconds": 151,
+          "tokens": 28555
+        },
+        "duration-format": {
+          "resolved": true,
+          "steps": 7,
+          "claimed": true,
+          "seconds": 27,
+          "tokens": 10951
+        },
+        "flatten-strings": {
+          "resolved": true,
+          "steps": 10,
+          "claimed": true,
+          "seconds": 56,
+          "tokens": 17299
+        },
+        "interval-merge": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 73,
+          "tokens": 16387
+        },
+        "query-plus-space": {
+          "resolved": true,
+          "steps": 16,
+          "claimed": true,
+          "seconds": 138,
+          "tokens": 31682
+        },
+        "roman-subtractive": {
+          "resolved": true,
+          "steps": 10,
+          "claimed": true,
+          "seconds": 141,
+          "tokens": 19509
+        },
+        "session-cleanup-crash": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 92,
+          "tokens": 17012
+        },
+        "shared-default-tags": {
+          "resolved": true,
+          "steps": 7,
+          "claimed": true,
+          "seconds": 44,
+          "tokens": 9972
+        },
+        "invoice-rounding": {
+          "resolved": true,
+          "steps": 7,
+          "claimed": true,
+          "seconds": 36,
+          "tokens": 12278
+        },
+        "job-queue-fifo": {
+          "resolved": true,
+          "steps": 7,
+          "claimed": true,
+          "seconds": 38,
+          "tokens": 10712
+        },
+        "lru-eviction": {
+          "resolved": true,
+          "steps": 10,
+          "claimed": true,
+          "seconds": 153,
+          "tokens": 20095
+        },
+        "path-traversal": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 63,
+          "tokens": 15141
+        },
+        "payment-retry-swallow": {
+          "resolved": true,
+          "steps": 13,
+          "claimed": true,
+          "seconds": 155,
+          "tokens": 30105
+        },
+        "stale-price-cache": {
+          "resolved": true,
+          "steps": 9,
+          "claimed": true,
+          "seconds": 69,
+          "tokens": 15096
+        },
+        "cursor-pagination-ties": {
+          "resolved": true,
+          "steps": 14,
+          "claimed": true,
+          "seconds": 315,
+          "tokens": 42854
+        }
+      }
+    }
+  ]
+}

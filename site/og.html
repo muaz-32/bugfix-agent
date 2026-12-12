@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Source for static/og.png (1200x630). Re-render: see "Website" in the README -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..600&display=block">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden}
+body{background:#090b0a;color:#ecf2ee;font-family:Inter,sans-serif;position:relative}
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(55% 70% at 85% 0%,rgba(61,220,151,.22),transparent 70%),
+ linear-gradient(#18201b 1px,transparent 1px) 0 0/60px 60px,linear-gradient(90deg,#18201b 1px,transparent 1px) 0 0/60px 60px;
+ -webkit-mask-image:radial-gradient(90% 90% at 70% 10%,#000 20%,transparent 85%)}
+.in{position:relative;padding:68px 80px;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
+.logo{display:flex;align-items:center;gap:16px;font-size:32px;font-weight:650;letter-spacing:-.03em}
+h1{font-family:"Bricolage Grotesque";font-size:80px;line-height:1;letter-spacing:-.045em;margin:48px 0 0;font-weight:650;max-width:1000px}
+h1 span{color:#3ddc97}
+.row{margin-top:auto;display:flex;gap:14px;align-items:center;font:500 21px "JetBrains Mono";color:#a8b5ad}
+.chip{padding:10px 16px;border:1px solid #2a352e;border-radius:12px;background:#121814}
+.chip b{color:#3ddc97;font-weight:600}
+</style></head><body><div class="in">
+<div class="logo"><svg width="48" height="48" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#ecf2ee"/><path d="M10.5 11.5L7 16l3.5 4.5M21.5 11.5L25 16l-3.5 4.5" fill="none" stroke="#090b0a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 16.3l2 2 3.6-4.4" fill="none" stroke="#0a7d55" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>bugfix-agent</div>
+<h1>Bug report in.<br><span>Tested pull request</span> out.</h1>
+<div class="row"><div class="chip"><b>25/25</b> bugs fixed</div><div class="chip">hidden tests</div><div class="chip">Docker sandbox</div><div class="chip">you approve the PR</div></div>
+</div></body></html>
