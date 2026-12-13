@@ -1,10 +1,10 @@
 # Benchmark results
 
-25 bugs (8 easy, 11 medium, 6 hard). A bug counts as **resolved** only if tests the agent never saw pass, and the project's original tests still pass.
+35 bugs (8 easy, 11 medium, 6 hard, 10 expert). A bug counts as **resolved** only if tests the agent never saw pass, and the project's original tests still pass.
 
-| Model | Variant | Resolved | Easy | Medium | Hard | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `groq/openai/gpt-oss-120b` | baseline | **25/25 (100%)** | 8/8 | 11/11 | 6/6 | 0 | 9 | 69s | 15,308 | free tier |
+| Model | Variant | Resolved | Easy | Medium | Hard | Expert | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `groq/openai/gpt-oss-120b` | baseline | **29/29 (100%)** (6 not run) | 8/8 | 11/11 | 6/6 | 4/4 | 0 | 9 | 92s | 17,012 | free tier |
 
 ## Per task
 
@@ -35,5 +35,15 @@
 | path-traversal | hard | security | ✅ 9 steps |
 | payment-retry-swallow | hard | error-handling | ✅ 13 steps |
 | stale-price-cache | hard | caching | ✅ 9 steps |
+| build-diamond-deps | expert | graphs | ✅ 13 steps |
+| comment-link-injection | expert | security | ✅ 19 steps |
+| cursor-pagination-ties | expert | pagination | ✅ 14 steps |
+| env-config-types | expert | config | ✅ 15 steps |
+| inventory-drift | expert | state | – |
+| multiline-log-parser | expert | parsing | – |
+| sliding-window-limit | expert | algorithms | – |
+| snapshot-replay | expert | off-by-one | – |
+| undo-redo-history | expert | state | – |
+| unicode-table-width | expert | unicode | – |
 
 Regenerate with `bugfix-agent bench report`.

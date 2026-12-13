@@ -217,10 +217,10 @@
       "summary": {
         "model": "groq/openai/gpt-oss-120b",
         "variant": "baseline",
-        "median_tokens": 15847.5,
-        "attempted": 26,
+        "median_tokens": 17012,
+        "attempted": 29,
         "errors": 1,
-        "resolved": 26,
+        "resolved": 29,
         "rate": 1.0,
         "by_difficulty": {
           "easy": [
@@ -236,15 +236,15 @@
             6
           ],
           "expert": [
-            1,
-            1
+            4,
+            4
           ]
         },
         "false_success": 0,
-        "median_steps": 9.0,
-        "median_seconds": 70.94999999999999,
-        "tokens_in": 442368,
-        "tokens_out": 35593,
+        "median_steps": 9,
+        "median_seconds": 91.7,
+        "tokens_in": 575668,
+        "tokens_out": 49314,
         "cost_usd": 0.0,
         "free": true
       },
@@ -424,12 +424,33 @@
           "seconds": 69,
           "tokens": 15096
         },
+        "comment-link-injection": {
+          "resolved": true,
+          "steps": 19,
+          "claimed": true,
+          "seconds": 494,
+          "tokens": 64256
+        },
         "cursor-pagination-ties": {
           "resolved": true,
           "steps": 14,
           "claimed": true,
           "seconds": 315,
           "tokens": 42854
+        },
+        "build-diamond-deps": {
+          "resolved": true,
+          "steps": 13,
+          "claimed": true,
+          "seconds": 240,
+          "tokens": 36883
+        },
+        "env-config-types": {
+          "resolved": true,
+          "steps": 15,
+          "claimed": true,
+          "seconds": 205,
+          "tokens": 45882
         }
       }
     }

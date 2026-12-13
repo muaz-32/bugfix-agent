@@ -63,10 +63,11 @@ That's a real run: [issue #1](https://github.com/muaz-32/bugfix-agent-demo/issue
 Every fix was checked against **hidden tests the agent never saw**, after the original test files were put back.
 Full table: [bench/RESULTS.md](bench/RESULTS.md). Raw results: [bench/results/](bench/results/).
 
-The 10 [expert bugs](#benchmark) were added because the baseline fixed all 25. They're still being run (1 so far, fixed).
-Early signs: one took the model 14 steps and three times the usual tokens; on another it copied `read_file`'s line
-numbers into its edits, failed to edit six times, and ran past the free tier's 8,000-token request limit. That's what
-the `edit_hints` and `trim` [features](#agent-features) target.
+The 10 [expert bugs](#benchmark) were added because the baseline fixed all 25. 4 have been run so far and the model
+fixed all 4, at a higher cost: 13–19 steps and 37k–64k tokens each, 2.4–4.2× the original bugs' median. On its first
+try at `comment-link-injection` it copied `read_file`'s line numbers into its edits, failed to edit six times and ran
+past the free tier's 8,000-token request limit; the retry fixed it in 19 steps. That's what the `edit_hints` and
+`trim` [features](#agent-features) target. The other 6 run when the free tier's daily token limit allows.
 
 ## Screenshots
 
