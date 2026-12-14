@@ -11,11 +11,11 @@ from bugfix_agent.llm.openai_compat import MAX_TOOL_JSON_RETRIES, OpenAICompatCo
 from bugfix_agent.tools import TOOL_SPECS
 
 
-def _tool_use_failed() -> BadRequestError:
+def _tool_use_failed(generation: str = '{"name": "run_command", "arguments": {"command":"pytest -q"]}}') -> BadRequestError:
     body = {"error": {
         "message": "Failed to parse tool call arguments as JSON",
         "code": "tool_use_failed",
-        "failed_generation": '{"name": "run_command", "arguments": {"command":"pytest -q"]}}',
+        "failed_generation": generation,
     }}
     response = httpx.Response(400, json=body, request=httpx.Request("POST", "http://test/chat/completions"))
     return BadRequestError("Error code: 400", response=response, body=body["error"])
@@ -62,11 +62,37 @@ def test_retries_when_provider_rejects_tool_json():
     assert turn.tool_calls[0].arguments == {"command": "pytest -q"}
     assert conv.tool_json_retries == 1
     assert stub.calls[1]["temperature"] >= 0.7
-    # The retry shows the model its broken output, then the good turn follows.
+    # The retry points at where the JSON broke, then the good turn follows.
     roles = [m["role"] for m in conv._messages]
     assert roles == ["system", "user", "user", "assistant"]
     feedback = conv._messages[2]["content"]
-    assert "not valid JSON" in feedback and '"pytest -q"]' in feedback
+    assert "not valid JSON" in feedback and '"pytest -q"⟪HERE⟫]' in feedback
+
+
+# What Groq returned on the benchmark's undo-redo-history task: a long heredoc
+# command whose string was closed with "] instead of "}.
+HEREDOC = (
+    '{"name": "run_command", "arguments": {"command":"python - <<\'PY\'\\n'
+    + "print(\'after undo:\', doc.text)\\n" * 40
+    + 'PY"], "timeout_seconds": 100000}"}'
+)
+
+
+def test_feedback_shows_only_the_broken_spot():
+    conv, _ = _conversation([_tool_use_failed(HEREDOC), _completion('{"command": "pytest -q"}')])
+    conv.next_turn()
+    feedback = conv._messages[2]["content"]
+    assert 'PY"⟪HERE⟫], "timeout' in feedback
+    assert "at character" in feedback and "write_file" in feedback
+    assert len(feedback) < len(HEREDOC) / 2  # not the whole broken output again
+
+
+def test_repeated_rejections_replace_the_note():
+    conv, _ = _conversation([_tool_use_failed(HEREDOC)] * 3 + [_completion('{"command": "pytest -q"}')])
+    conv.next_turn()
+    assert conv.tool_json_retries == 3
+    roles = [m["role"] for m in conv._messages]
+    assert roles == ["system", "user", "user", "assistant"]
 
 
 def test_gives_up_after_max_retries():

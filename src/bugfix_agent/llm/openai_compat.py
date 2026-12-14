@@ -26,7 +26,8 @@ FEEDBACK = {
     # A tool call whose arguments weren't valid JSON.
     "tool_use_failed": (
         "Your last tool call was rejected because its arguments were not valid JSON",
-        "Check the quotes and brackets, then make the tool call again.",
+        "Check the quotes and brackets, then make the tool call again. For a long multi-line "
+        "script, save it with write_file and run the file instead of putting it all in one command.",
     ),
     # A reply the provider couldn't parse at all, e.g. a tool call written as plain text.
     "output_parse_failed": (
@@ -46,6 +47,24 @@ def _recoverable_code(e: BadRequestError) -> str | None:
 def _failed_generation(e: BadRequestError) -> str:
     value = _error_body(e).get("failed_generation")
     return value if isinstance(value, str) else ""
+
+
+def _where_it_broke(bad: str) -> str:
+    """Point at the spot where the rejected output stops being valid JSON.
+
+    Echoing the whole broken output back tends to make the model copy it again, so
+    show the parser's error and only the text around it.
+    """
+    if not bad:
+        return ""
+    try:
+        json.loads(bad)
+    except json.JSONDecodeError as e:
+        start, end = max(0, e.pos - 60), e.pos + 40
+        before = ("…" if start else "") + bad[start:e.pos]
+        after = bad[e.pos:end] + ("…" if end < len(bad) else "")
+        return f" ({e.msg} at character {e.pos}):\n{before}⟪HERE⟫{after}\n"
+    return f":\n{bad[:300]}\n"
 
 
 class OpenAICompatConversation(Conversation):
@@ -91,8 +110,9 @@ class OpenAICompatConversation(Conversation):
         Some providers (e.g. Groq) validate the model's output server-side and
         return a 400 (`tool_use_failed`, `output_parse_failed`) instead of passing
         it through. Models tend to repeat the same mistake if simply resampled,
-        so we show the model what it generated and ask it to try again.
+        so we tell the model where its output broke and ask it to try again.
         """
+        feedback_at: int | None = None
         for attempt in range(MAX_TOOL_JSON_RETRIES + 1):
             try:
                 return self._client.chat.completions.create(
@@ -110,10 +130,17 @@ class OpenAICompatConversation(Conversation):
                 self.tool_json_retries += 1
                 problem, advice = FEEDBACK[code]
                 bad = _failed_generation(e)
-                self._messages.append({
-                    "role": "user",
-                    "content": f"[harness] {problem}" + (f":\n{bad[:1500]}\n" if bad else ".\n") + advice,
-                })
+                if code == "tool_use_failed":
+                    where = _where_it_broke(bad)
+                else:  # not JSON at all, e.g. a tool call written as prose: a short excerpt
+                    where = f":\n{bad[:300]}\n" if bad else ""
+                note = {"role": "user", "content": f"[harness] {problem}" + (where or ".\n") + advice}
+                # Repeated failures replace the note instead of stacking more of them.
+                if feedback_at is None:
+                    feedback_at = len(self._messages)
+                    self._messages.append(note)
+                else:
+                    self._messages[feedback_at] = note
 
     def next_turn(self) -> ModelTurn:
         resp = self._create()

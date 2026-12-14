@@ -176,6 +176,8 @@ class BugFixAgent:
                 claimed = bool(finish_call.arguments.get("success", True))
                 break
 
+        # Tool calls the provider rejected as malformed and the backend retried.
+        interventions["tool_json_retries"] = getattr(conv, "tool_json_retries", 0)
         return AgentResult(
             status=status,
             claimed_success=claimed,

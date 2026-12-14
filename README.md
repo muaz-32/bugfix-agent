@@ -69,7 +69,10 @@ try at `comment-link-injection` it copied `read_file`'s line numbers into its ed
 past the free tier's 8,000-token request limit; the retry fixed it in 19 steps. That's what the `edit_hints` and
 `trim` [features](#agent-features) target. The last 2 stopped on API errors (a tool call Groq couldn't parse as JSON,
 then the daily token limit) and will be run again. Their patches at that point already passed the hidden tests, but a
-run that ends in an error doesn't count as fixed.
+run that ends in an error doesn't count as fixed. Groq had rejected that tool call four times in a row even though
+the agent retries it; after that run, the retry was changed to point at the exact spot where the JSON breaks instead
+of echoing the whole broken output back, and to suggest saving long scripts with `write_file`. The 33 bugs above ran
+before that change.
 
 ## Screenshots
 
