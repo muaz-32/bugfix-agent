@@ -217,10 +217,10 @@
       "summary": {
         "model": "groq/openai/gpt-oss-120b",
         "variant": "baseline",
-        "median_tokens": 17012,
-        "attempted": 29,
-        "errors": 1,
-        "resolved": 29,
+        "median_tokens": 17618,
+        "attempted": 33,
+        "errors": 2,
+        "resolved": 33,
         "rate": 1.0,
         "by_difficulty": {
           "easy": [
@@ -236,15 +236,15 @@
             6
           ],
           "expert": [
-            4,
-            4
+            8,
+            8
           ]
         },
         "false_success": 0,
-        "median_steps": 9,
-        "median_seconds": 91.7,
-        "tokens_in": 575668,
-        "tokens_out": 49314,
+        "median_steps": 10,
+        "median_seconds": 99.0,
+        "tokens_in": 717440,
+        "tokens_out": 60694,
         "cost_usd": 0.0,
         "free": true
       },
@@ -451,6 +451,34 @@
           "claimed": true,
           "seconds": 205,
           "tokens": 45882
+        },
+        "inventory-drift": {
+          "resolved": true,
+          "steps": 11,
+          "claimed": true,
+          "seconds": 195,
+          "tokens": 33832
+        },
+        "multiline-log-parser": {
+          "resolved": true,
+          "steps": 12,
+          "claimed": true,
+          "seconds": 231,
+          "tokens": 33344
+        },
+        "sliding-window-limit": {
+          "resolved": true,
+          "steps": 13,
+          "claimed": true,
+          "seconds": 404,
+          "tokens": 48887
+        },
+        "snapshot-replay": {
+          "resolved": true,
+          "steps": 16,
+          "claimed": true,
+          "seconds": 172,
+          "tokens": 37089
         }
       }
     }

@@ -4,7 +4,7 @@
 
 | Model | Variant | Resolved | Easy | Medium | Hard | Expert | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `groq/openai/gpt-oss-120b` | baseline | **29/29 (100%)** (6 not run) | 8/8 | 11/11 | 6/6 | 4/4 | 0 | 9 | 92s | 17,012 | free tier |
+| `groq/openai/gpt-oss-120b` | baseline | **33/33 (100%)** (2 not run) | 8/8 | 11/11 | 6/6 | 8/8 | 0 | 10 | 99s | 17,618 | free tier |
 
 ## Per task
 
@@ -39,10 +39,10 @@
 | comment-link-injection | expert | security | ✅ 19 steps |
 | cursor-pagination-ties | expert | pagination | ✅ 14 steps |
 | env-config-types | expert | config | ✅ 15 steps |
-| inventory-drift | expert | state | – |
-| multiline-log-parser | expert | parsing | – |
-| sliding-window-limit | expert | algorithms | – |
-| snapshot-replay | expert | off-by-one | – |
+| inventory-drift | expert | state | ✅ 11 steps |
+| multiline-log-parser | expert | parsing | ✅ 12 steps |
+| sliding-window-limit | expert | algorithms | ✅ 13 steps |
+| snapshot-replay | expert | off-by-one | ✅ 16 steps |
 | undo-redo-history | expert | state | – |
 | unicode-table-width | expert | unicode | – |
 
