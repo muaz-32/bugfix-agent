@@ -217,11 +217,11 @@
       "summary": {
         "model": "groq/openai/gpt-oss-120b",
         "variant": "baseline",
-        "median_tokens": 17618,
-        "attempted": 33,
-        "errors": 2,
-        "resolved": 33,
-        "rate": 1.0,
+        "median_tokens": 19317,
+        "attempted": 35,
+        "errors": 0,
+        "resolved": 34,
+        "rate": 0.9714285714285714,
         "by_difficulty": {
           "easy": [
             8,
@@ -236,15 +236,15 @@
             6
           ],
           "expert": [
-            8,
-            8
+            9,
+            10
           ]
         },
         "false_success": 0,
         "median_steps": 10,
-        "median_seconds": 99.0,
-        "tokens_in": 717440,
-        "tokens_out": 60694,
+        "median_seconds": 102.9,
+        "tokens_in": 811267,
+        "tokens_out": 66582,
         "cost_usd": 0.0,
         "free": true
       },
@@ -479,6 +479,20 @@
           "claimed": true,
           "seconds": 172,
           "tokens": 37089
+        },
+        "undo-redo-history": {
+          "resolved": true,
+          "steps": 14,
+          "claimed": true,
+          "seconds": 314,
+          "tokens": 37359
+        },
+        "unicode-table-width": {
+          "resolved": false,
+          "steps": 17,
+          "claimed": false,
+          "seconds": 475,
+          "tokens": 62356
         }
       }
     }

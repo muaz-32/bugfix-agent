@@ -4,7 +4,7 @@
 
 | Model | Variant | Resolved | Easy | Medium | Hard | Expert | Said "fixed" but wasn't | Median steps | Median time | Median tokens / bug | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `groq/openai/gpt-oss-120b` | baseline | **33/33 (100%)** (2 not run) | 8/8 | 11/11 | 6/6 | 8/8 | 0 | 10 | 99s | 17,618 | free tier |
+| `groq/openai/gpt-oss-120b` | baseline | **34/35 (97%)** | 8/8 | 11/11 | 6/6 | 9/10 | 0 | 10 | 103s | 19,317 | free tier |
 
 ## Per task
 
@@ -43,7 +43,7 @@
 | multiline-log-parser | expert | parsing | ✅ 12 steps |
 | sliding-window-limit | expert | algorithms | ✅ 13 steps |
 | snapshot-replay | expert | off-by-one | ✅ 16 steps |
-| undo-redo-history | expert | state | – |
-| unicode-table-width | expert | unicode | – |
+| undo-redo-history | expert | state | ✅ 14 steps |
+| unicode-table-width | expert | unicode | ❌ 17 steps |
 
 Regenerate with `bugfix-agent bench report`.
