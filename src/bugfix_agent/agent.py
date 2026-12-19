@@ -23,8 +23,31 @@ from .sandbox import Sandbox
 from .tools import OUTLINE_SPEC, TOOL_SPECS, ToolExecutor, truncate
 
 MAX_IDLE_TURNS = 3  # turns in a row without a tool call before giving up
+TEXT_FINISH_ID = "text-finish"
 MAX_GATE_REJECTIONS = 2  # after this many, accept `finish` even if tests still fail
 TRIM_KEEP_LAST = 4  # with the `trim` feature, the most recent tool outputs stay in full
+
+
+def finish_from_text(text: str) -> dict[str, Any] | None:
+    """The arguments of a `finish` call the model wrote as plain text instead of calling the tool.
+
+    gpt-oss often ends with a reply that is only `{"success": true, "summary": "..."}`.
+    Accept it when the whole reply is such an object (a ```json fence is allowed):
+    `success` a boolean, `summary` a string, and no other keys.
+    """
+    body = text.strip()
+    if body.startswith("```"):
+        body = body.strip("`").strip()
+        if body.startswith("json"):
+            body = body[4:]
+    try:
+        args = json.loads(body)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if (isinstance(args, dict) and set(args) == {"success", "summary"}
+            and isinstance(args["success"], bool) and isinstance(args["summary"], str)):
+        return args
+    return None
 
 
 @dataclass
@@ -90,7 +113,7 @@ class BugFixAgent:
             res = self.sandbox.exec(test_cmd, timeout=self.executor.command_timeout)
             initial_tests = truncate(f"[exit code {res.exit_code}]\n{res.output}", 4000)
         conv.add_user_message(build_task_prompt(issue, test_cmd, tree, initial_tests))
-        interventions = {"reviews": 0, "gate_rejections": 0}
+        interventions = {"reviews": 0, "gate_rejections": 0, "text_finishes": 0}
 
         trajectory: list[dict[str, Any]] = []
         status, summary, claimed = "max_steps", "", False
@@ -123,6 +146,23 @@ class BugFixAgent:
             if turn.stop_reason == "refusal":
                 status, summary = "refused", "The model declined the request."
                 trajectory.append(record)
+                break
+
+            text_args = None if turn.tool_calls else finish_from_text(turn.text)
+            if text_args is not None:
+                # A finish written as text: handled like the real call, review and gate included.
+                interventions["text_finishes"] += 1
+                idle = 0
+                record["text_finish"] = True
+                pushback = self._finish_pushback(
+                    ToolCall(id=TEXT_FINISH_ID, name="finish", arguments=text_args), test_cmd, interventions)
+                trajectory.append(record)
+                if pushback:
+                    record["pushback"] = pushback.splitlines()[0]
+                    self.console.print(f"  [yellow]↺ {escape(pushback.splitlines()[0][:140])}[/]")
+                    conv.add_user_message(pushback)
+                    continue
+                status, summary, claimed = "finished", text_args["summary"], text_args["success"]
                 break
 
             if not turn.tool_calls:

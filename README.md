@@ -82,6 +82,11 @@ a fix the hidden tests rejected.
   instead of `"}`, plus a stray `"}`. So the agent now repairs a call broken only by a stray `]` or `"` itself, accepting
   it only if it names a known tool and every string in it, the command included, is exactly what the model wrote.
   Repairs are counted in each run's `interventions`. The baseline numbers above came before this change.
+- **Finishing in text:** the model often ends with a plain reply that is only `{"success": true, "summary": "…"}`
+  instead of calling `finish`. Half the baseline runs did it at least once, and each time cost a step and a nudge. With
+  the review feature on, two Stage 4 runs did it over and over and ran out of steps with a working fix. The agent now
+  treats such a reply as a `finish` call, through the same review and gate checks, and counts it in `interventions`.
+  The baseline numbers above came before this change too.
 
 Both kinds of edit mistake, and running out of room, are what the `edit_hints` and `trim`
 [features](#agent-features) target.

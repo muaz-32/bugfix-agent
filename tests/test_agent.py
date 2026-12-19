@@ -23,7 +23,7 @@ class ScriptedConversation(Conversation):
 
     model = "scripted"
 
-    def __init__(self, script: list[list[tuple[str, dict]]]):
+    def __init__(self, script: list[list[tuple[str, dict]] | str]):
         self.script = list(script)
         self.user_messages: list[str] = []
         self.tool_results: list[list[ToolResult]] = []
@@ -33,6 +33,8 @@ class ScriptedConversation(Conversation):
 
     def next_turn(self) -> ModelTurn:
         calls = self.script.pop(0)
+        if isinstance(calls, str):  # a reply with text only, no tool call
+            return ModelTurn(text=calls, tool_calls=[], stop_reason="end")
         n = len(self.tool_results)
         return ModelTurn(
             text="",

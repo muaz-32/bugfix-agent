@@ -6,11 +6,11 @@ import re
 
 import pytest
 
-from bugfix_agent.agent import BugFixAgent
+from bugfix_agent.agent import BugFixAgent, finish_from_text
 from bugfix_agent.features import Features
 from bugfix_agent.llm import Conversation, ToolSpec
 from bugfix_agent.llm.openai_compat import OpenAICompatConversation
-from bugfix_agent.prompts import REVIEW_BEFORE_FINISH
+from bugfix_agent.prompts import NUDGE_NO_TOOL_CALL, REVIEW_BEFORE_FINISH
 from bugfix_agent.sandbox import LocalSandbox
 from bugfix_agent.tools import TOOL_SPECS
 
@@ -207,3 +207,52 @@ def test_request_too_large_is_a_failure_not_a_retry():
     with LocalSandbox(EXAMPLE) as sb:
         result = BugFixAgent(lambda s, t: Overflowing([]), sb).run(ISSUE, TEST_CMD)
     assert result.status == "context_limit"
+
+
+# -- finish written as text --------------------------------------------------------------
+# Not a feature: gpt-oss often writes its finish as a plain reply instead of calling the
+# tool, so the agent accepts that in every variant.
+
+TEXT_DONE = '{"success": true, "summary": "fixed the tier check"}'
+
+
+def test_text_finish_is_accepted():
+    result, conv, _ = run([[FIX], TEXT_DONE])
+    assert result.status == "finished" and result.steps == 2
+    assert result.claimed_success and result.summary == "fixed the tier check"
+    assert result.interventions == {"text_finishes": 1}
+    assert NUDGE_NO_TOOL_CALL not in conv.user_messages
+
+
+def test_text_finish_goes_through_review():
+    result, conv, _ = run([[FIX], TEXT_DONE, TEXT_DONE], Features(review=True))
+    assert conv.user_messages[-1] == REVIEW_BEFORE_FINISH
+    assert result.status == "finished" and result.steps == 3
+    assert result.interventions == {"reviews": 1, "text_finishes": 2}
+
+
+def test_text_finish_goes_through_the_gate():
+    result, conv, _ = run([TEXT_DONE, [FIX], TEXT_DONE], Features(gate=True))
+    assert conv.user_messages[1].startswith("[harness] Not finished")
+    assert result.status == "finished" and result.steps == 3
+    assert result.interventions == {"gate_rejections": 1, "text_finishes": 2}
+
+
+def test_other_text_is_still_nudged():
+    result, conv, _ = run(["I think that's it.", [DONE]])
+    assert conv.user_messages[1] == NUDGE_NO_TOOL_CALL
+    assert result.status == "finished" and result.steps == 2 and result.interventions == {}
+
+
+@pytest.mark.parametrize("text, ok", [
+    (TEXT_DONE, True),
+    ('```json\n{"success": false, "summary": "could not reproduce"}\n```', True),
+    ('  {"summary": "done", "success": true}\n', True),
+    ('{"success": "yes", "summary": "done"}', False),               # success not a boolean
+    ('{"success": true}', False),                                   # no summary
+    ('{"success": true, "summary": "done", "patch": "..."}', False),  # extra key
+    ('Done! {"success": true, "summary": "done"}', False),          # prose around it
+    ('[{"success": true, "summary": "done"}]', False),
+])
+def test_finish_from_text(text, ok):
+    assert (finish_from_text(text) is not None) == ok
