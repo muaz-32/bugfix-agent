@@ -7,11 +7,18 @@ import pytest
 from openai import BadRequestError
 from openai.types.chat import ChatCompletion
 
-from bugfix_agent.llm.openai_compat import MAX_TOOL_JSON_RETRIES, OpenAICompatConversation
+import json
+from pathlib import Path
+
+from bugfix_agent.llm.openai_compat import MAX_TOOL_JSON_RETRIES, OpenAICompatConversation, repair_tool_call
 from bugfix_agent.tools import TOOL_SPECS
 
 
-def _tool_use_failed(generation: str = '{"name": "run_command", "arguments": {"command":"pytest -q"]}}') -> BadRequestError:
+# A break the repair can't fix (a stray `;`), so these exercise the retry.
+UNFIXABLE = '{"name": "run_command", "arguments": {"command":"pytest -q";}}'
+
+
+def _tool_use_failed(generation: str = UNFIXABLE) -> BadRequestError:
     body = {"error": {
         "message": "Failed to parse tool call arguments as JSON",
         "code": "tool_use_failed",
@@ -66,15 +73,14 @@ def test_retries_when_provider_rejects_tool_json():
     roles = [m["role"] for m in conv._messages]
     assert roles == ["system", "user", "user", "assistant"]
     feedback = conv._messages[2]["content"]
-    assert "not valid JSON" in feedback and '"pytest -q"⟪HERE⟫]' in feedback
+    assert "not valid JSON" in feedback and '"pytest -q"⟪HERE⟫;' in feedback
 
 
-# What Groq returned on the benchmark's undo-redo-history task: a long heredoc
-# command whose string was closed with "] instead of "}.
+# A long heredoc command broken in a way the repair leaves alone.
 HEREDOC = (
     '{"name": "run_command", "arguments": {"command":"python - <<\'PY\'\\n'
     + "print(\'after undo:\', doc.text)\\n" * 40
-    + 'PY"], "timeout_seconds": 100000}"}'
+    + 'PY";, "timeout_seconds": 100000}}'
 )
 
 
@@ -82,7 +88,7 @@ def test_feedback_shows_only_the_broken_spot():
     conv, _ = _conversation([_tool_use_failed(HEREDOC), _completion('{"command": "pytest -q"}')])
     conv.next_turn()
     feedback = conv._messages[2]["content"]
-    assert 'PY"⟪HERE⟫], "timeout' in feedback
+    assert 'PY"⟪HERE⟫;, "timeout' in feedback
     assert "at character" in feedback and "write_file" in feedback
     assert len(feedback) < len(HEREDOC) / 2  # not the whole broken output again
 
@@ -127,3 +133,42 @@ def test_other_bad_requests_are_not_retried():
     with pytest.raises(BadRequestError):
         conv.next_turn()
     assert len(stub.calls) == 1
+
+
+# Tool calls Groq rejected on real benchmark runs (undo-redo-history, build-diamond-deps):
+# a heredoc command closed with "] instead of "}, plus a stray "} at the end.
+REJECTED = json.loads((Path(__file__).parent / "data" / "groq_rejected_tool_calls.json").read_text())
+TOOL_NAMES = {"run_command", "read_file", "edit_file", "write_file", "list_files", "search_code", "finish"}
+
+
+@pytest.mark.parametrize("task", sorted(REJECTED))
+def test_repairs_the_real_rejected_calls(task):
+    bad = REJECTED[task]
+    name, args = repair_tool_call(bad, TOOL_NAMES)
+    assert name == "run_command" and set(args) == {"command", "timeout_seconds"}
+    assert args["command"].startswith("python - <<'PY'\n") and args["command"].endswith("\nPY")
+    # The command is exactly what the model wrote, character for character.
+    assert json.dumps(args["command"], ensure_ascii=False)[1:-1] in bad
+
+
+def test_repaired_call_runs_without_a_retry():
+    conv, stub = _conversation([_tool_use_failed(REJECTED["build-diamond-deps"])])
+    turn = conv.next_turn()
+    assert len(stub.calls) == 1 and conv.tool_json_repairs == 1 and conv.tool_json_retries == 0
+    assert turn.tool_calls[0].name == "run_command" and turn.tool_calls[0].parse_error is None
+    assert turn.tool_calls[0].arguments["command"].endswith("\nPY")
+    # History holds the repaired call as valid JSON, so the next request is accepted.
+    sent = conv._messages[-1]["tool_calls"][0]["function"]["arguments"]
+    assert json.loads(sent) == turn.tool_calls[0].arguments
+
+
+@pytest.mark.parametrize("bad", [
+    UNFIXABLE,                                                            # wrong character
+    '{"name": "rm_everything", "arguments": {"command":"ls"]}}',          # unknown tool
+    '{"name": "run_command", "arguments": {"command":"ls"]]]}}',          # more than two fixes
+    '{"name": "run_command", "arguments": {"command":"ls"}}',             # nothing to fix
+    '{"name": "run_command", "arguments": ["ls"]}',                       # arguments not an object
+    '{"name": "run_command", "arguments": {"command":"ls"]}, "x": 1}',    # extra keys
+])
+def test_leaves_other_breaks_to_the_retry(bad):
+    assert repair_tool_call(bad, TOOL_NAMES) is None

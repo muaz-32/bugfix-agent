@@ -178,6 +178,8 @@ class BugFixAgent:
 
         # Tool calls the provider rejected as malformed and the backend retried.
         interventions["tool_json_retries"] = getattr(conv, "tool_json_retries", 0)
+        # Tool calls broken only by a stray bracket or quote, repaired and run.
+        interventions["tool_json_repairs"] = getattr(conv, "tool_json_repairs", 0)
         return AgentResult(
             status=status,
             claimed_success=claimed,

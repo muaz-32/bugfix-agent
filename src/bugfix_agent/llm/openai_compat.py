@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import json
 
+import uuid
+
 from openai import BadRequestError, OpenAI
+from openai.types.chat import ChatCompletion
 
 from .base import Conversation, ModelTurn, ToolCall, ToolResult, ToolSpec
 
@@ -67,6 +70,64 @@ def _where_it_broke(bad: str) -> str:
     return f":\n{bad[:300]}\n"
 
 
+MAX_REPAIR_DELETIONS = 2
+
+
+def _strings(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for k, v in value.items() for s in [k, *_strings(v)]]
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    return []
+
+
+def repair_tool_call(bad: str, tool_names: set[str]) -> tuple[str, dict] | None:
+    """Fix a rejected tool call whose only problem is a stray bracket or quote.
+
+    gpt-oss on Groq sometimes ends a long heredoc command with `"]` instead of `"}`
+    and adds a stray `"}` after it, then repeats the mistake on every retry. At each
+    spot where the parser expected a `,` but found `]` or `"`, drop that character
+    (at most twice), and accept the result only if it is a call to a known tool and
+    every string in it (above all the command) appears unchanged in what the model
+    wrote. Anything else returns None and the normal retry takes over.
+    """
+    text = bad
+    for _ in range(MAX_REPAIR_DELETIONS + 1):
+        try:
+            call = json.loads(text)
+            break
+        except json.JSONDecodeError as e:
+            fixable = e.msg.startswith("Expecting ',' delimiter") and text[e.pos:e.pos + 1] in ('"', "]")
+            if not fixable or len(bad) - len(text) >= MAX_REPAIR_DELETIONS:
+                return None
+            text = text[:e.pos] + text[e.pos + 1:]
+    else:
+        return None
+    if text == bad or not isinstance(call, dict) or set(call) != {"name", "arguments"}:
+        return None
+    name, args = call["name"], call["arguments"]
+    if name not in tool_names or not isinstance(args, dict):
+        return None
+    if any(json.dumps(s, ensure_ascii=False)[1:-1] not in bad for s in _strings(args)):
+        return None
+    return name, args
+
+
+def _completion_with(name: str, args: dict, model: str) -> ChatCompletion:
+    """A stand-in response holding the repaired tool call, so the turn goes on as normal."""
+    return ChatCompletion.model_validate({
+        "id": f"repaired-{uuid.uuid4().hex[:12]}", "object": "chat.completion", "created": 0, "model": model,
+        "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": f"call_repaired_{uuid.uuid4().hex[:12]}", "type": "function",
+                "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)},
+            }],
+        }}],
+    })
+
+
 class OpenAICompatConversation(Conversation):
     def __init__(
         self,
@@ -99,6 +160,7 @@ class OpenAICompatConversation(Conversation):
         ]
         self._messages: list[dict] = [{"role": "system", "content": system}]
         self.tool_json_retries = 0
+        self.tool_json_repairs = 0
         self._trimmed: set[str] = set()
 
     def add_user_message(self, text: str) -> None:
@@ -109,8 +171,9 @@ class OpenAICompatConversation(Conversation):
 
         Some providers (e.g. Groq) validate the model's output server-side and
         return a 400 (`tool_use_failed`, `output_parse_failed`) instead of passing
-        it through. Models tend to repeat the same mistake if simply resampled,
-        so we tell the model where its output broke and ask it to try again.
+        it through. A tool call broken only by a stray bracket or quote is repaired
+        here and run. Otherwise, since models tend to repeat the same mistake if
+        simply resampled, we tell the model where its output broke and ask it to try again.
         """
         feedback_at: int | None = None
         for attempt in range(MAX_TOOL_JSON_RETRIES + 1):
@@ -125,6 +188,12 @@ class OpenAICompatConversation(Conversation):
                 )
             except BadRequestError as e:
                 code = _recoverable_code(e)
+                if code == "tool_use_failed":
+                    names = {t["function"]["name"] for t in self._tools}
+                    repaired = repair_tool_call(_failed_generation(e), names)
+                    if repaired:
+                        self.tool_json_repairs += 1
+                        return _completion_with(*repaired, model=self.model)
                 if code is None or attempt == MAX_TOOL_JSON_RETRIES:
                     raise
                 self.tool_json_retries += 1

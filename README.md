@@ -77,6 +77,11 @@ a fix the hidden tests rejected.
   and to suggest saving long scripts with `write_file`. On the re-run Groq rejected 5 tool calls and the agent
   recovered from all 5, fixing the bug in 14 steps. It and `unicode-table-width` are the only runs made after that
   change.
+- **The same broken call, again:** in the Stage 4 run Groq rejected one tool call on `build-diamond-deps` four times in
+  a row despite the new feedback. Both runs this error ended had the same shape: a heredoc command closed with `"]`
+  instead of `"}`, plus a stray `"}`. So the agent now repairs a call broken only by a stray `]` or `"` itself, accepting
+  it only if it names a known tool and every string in it, the command included, is exactly what the model wrote.
+  Repairs are counted in each run's `interventions`. The baseline numbers above came before this change.
 
 Both kinds of edit mistake, and running out of room, are what the `edit_hints` and `trim`
 [features](#agent-features) target.

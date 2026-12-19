@@ -1,0 +1,58 @@
+{
+  "tasks": {
+    "build-diamond-deps": {
+      "difficulty": "expert",
+      "category": "graphs",
+      "finished_at": "2026-12-17T17:12:52",
+      "status": "llm_error",
+      "resolved": true,
+      "hidden_passed": true,
+      "visible_passed": true,
+      "claimed_success": false,
+      "steps": 10,
+      "input_tokens": 20256,
+      "output_tokens": 1847,
+      "duration_s": 200.6,
+      "patch_lines": 58,
+      "run_dir": "runs/bench/groq__openai__gpt-oss-120b__all-features/20261217-170931-repo",
+      "error": "BadRequestError: Error code: 400 - Failed to parse tool call arguments as JSON\n{'message': 'Failed to parse tool call arguments as JSON', 'type': 'invalid_request_error', 'code': 'tool_use_failed', 'failed_generation': '{\"name\": \"run_command\", \"arguments\": {\"command\":\"python - <<\\'PY\\'\\\\nfrom build.graph import Graph\\\\nfrom build.runner import build\\\\n\\\\ng = Graph()\\\\ng.add(\\'fetch\\')\\\\ng.add(\\'compile\\', [\\'fetch\\'], action=lambda: print(\\'compile\\'))\\\\ng.add(\\'codegen\\', [\\'compile\\'], action=lambda: print(\\'codegen\\'))\\\\ng.add(\\'test\\', [\\'codegen\\'], action=lambda: print(\\'test\\'))\\\\ng.add(\\'package\\', [\\'codegen\\'], action=lambda: print(\\'package\\'))\\\\nprint(\\'order:\\', g.order([\\'test\\',\\'package\\']))\\\\nprint(\\'build run:\\')\\\\nbuild(g, [\\'test\\',\\'package\\'])\\\\nPY\"],\"timeout_seconds\":100000}\"}'}",
+      "interventions": {
+        "tool_json_retries": 3
+      }
+    },
+    "comment-link-injection": {
+      "difficulty": "expert",
+      "category": "security",
+      "finished_at": "2026-12-17T17:20:41",
+      "status": "llm_error",
+      "resolved": true,
+      "hidden_passed": true,
+      "visible_passed": true,
+      "claimed_success": false,
+      "steps": 22,
+      "input_tokens": 65956,
+      "output_tokens": 5434,
+      "duration_s": 468.3,
+      "patch_lines": 34,
+      "run_dir": "runs/bench/groq__openai__gpt-oss-120b__all-features/20261217-171252-repo",
+      "error": "RateLimitError: Error code: 429 - Rate limit reached for model `openai/gpt-oss-120b` in organization `org_…` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 195221, Requested 5900. Please try again in 8m4.272s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\n{'message': 'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_…` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 195221, Requested 5900. Please try again in 8m4.272s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}",
+      "interventions": {
+        "tool_json_retries": 1
+      }
+    }
+  },
+  "model": "groq/openai/gpt-oss-120b",
+  "variant": "all-features",
+  "features": [
+    "prerun",
+    "review",
+    "gate",
+    "outline",
+    "trim",
+    "edit_hints"
+  ],
+  "max_steps": 30,
+  "sandbox": "docker",
+  "updated": "2026-12-17T17:20:41",
+  "stopped": "rate_limit"
+}
